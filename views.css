@@ -1,0 +1,82 @@
+:is(.boarding,.managing) #tasks-toggle { display:none }
+#tasks-toggle { white-space:nowrap }
+#tasks-toggle[aria-pressed=true],.tv-save,.tv-saved div:has([aria-pressed=true]) { background:var(--tint);color:var(--ink) }
+#task-view {
+  position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;
+  background:var(--paper);container-type:inline-size;overflow:auto;font-size:13px;
+}
+@media(min-width:1081px){
+  main:has(#directory:not([hidden])) #task-view { left:clamp(242px,19vw,304px) }
+}
+#task-view header,.tv-filters,.tv-saved,.tv-saved div,.tv-filters label { display:flex;align-items:center;gap:8px }
+#task-view header,.tv-filters,.tv-saved { background:white;padding:10px 20px;flex-shrink:0 }
+#task-view header { padding-top:18px;flex-wrap:wrap }
+#task-view h2 { font-size:18px;letter-spacing:.02em }
+.tv-summary,.tv-state,.tv-detail small,#save-view p { color:var(--muted);font-size:12px }
+.tv-back,.tv-settings,.tv-locate { color:var(--ink) }
+.tv-settings { margin-left:auto }
+.tv-guesses { font-size:12px;color:var(--ink) }
+.tv-filters { flex-wrap:wrap;padding-block:4px 16px }
+.tv-filters input[type=search],.tv-filters select,#save-view input {
+  font:inherit;color:inherit;border-radius:8px;background:white;border:1px solid #d7e0db;
+  height:35px;min-width:0;padding-inline:10px;outline-color:var(--ink);
+}
+.tv-filters input[type=search] { flex:1 1 180px }
+.tv-filters label { cursor:pointer;gap:5px;padding:4px }
+.tv-filters input[type=checkbox] { margin:0;accent-color:var(--ink);width:15px;height:15px }
+.tv-saved { overflow-x:auto;padding-block:0 14px }
+.tv-saved:empty { display:none }
+.tv-saved div { flex:none;gap:0;border-radius:9px;background:#f4f7f5 }
+.tv-saved button { padding:4px 8px }
+.tv-load { display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px }
+.tv-results { overflow:auto;flex:1;min-height:115px;padding:0 20px 24px;border-top:1px solid var(--line);scroll-padding-top:54px }
+.tv-results section { max-width:1100px;margin:auto }
+.tv-results h3 { position:sticky;top:0;background:var(--paper);padding:16px 0 9px;overflow-wrap:anywhere;font-size:14px }
+.tv-results h3 span { font-size:12px;color:var(--muted);margin-left:8px;font-weight:400 }
+.tv-row {
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:5px 12px 5px 6px;
+  background:white;border:1px solid var(--line);border-bottom:none;
+}
+.tv-row:first-of-type { border-radius:12px 12px 0 0 }
+.tv-row:last-child { border-bottom:1px solid var(--line);border-bottom-left-radius:12px;border-bottom-right-radius:12px }
+.tv-detail { min-width:0;display:block;text-align:left }
+.tv-detail strong { font-size:14px;font-weight:550;overflow-wrap:anywhere }
+.tv-detail small { display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis }
+.tv-state { max-width:100px }
+.tv-state::before { content:"";display:inline-block;width:7px;height:7px;background:#94a39b;border-radius:50%;margin-right:6px;vertical-align:2px }
+.tv-state[data-status=doing]::before { background:#28a48a }
+.tv-state[data-status=review]::before { background:#7383d3 }
+.tv-state:is([data-status=blocked],[data-status=waiting])::before { background:#d79a46 }
+.tv-empty { padding:35px 0;color:var(--muted);text-align:center }
+#save-view form { padding:22px;display:grid;gap:12px;overflow-wrap:anywhere }
+#save-view strong { color:#913722;font-size:13px }
+#save-view strong:empty { display:none }
+#save-view footer { display:flex;gap:8px;justify-content:flex-end }
+@container(max-width:580px){
+  #task-view header,.tv-filters,.tv-saved,.tv-results { padding-inline:10px;gap:5px }
+  #task-view header { padding-block:9px }
+  #task-view h2 { font-size:15px }
+  #task-view button { padding-inline:6px }
+  .tv-filters { padding-bottom:8px }
+  .tv-filters input[type=search] { flex-basis:calc(100% - 122px) }
+  .tv-save { margin-left:auto }
+  .tv-row { gap:3px;padding-inline:4px }
+  .tv-state { max-width:65px;font-size:11px }
+}
+@media(max-width:1150px){
+  .top #tasks-toggle span,.top #finder kbd { display:none }
+  .top { gap:5px;padding-inline:10px }
+}
+@media(max-width:990px){
+  .top button>span:nth-child(2) { display:none }
+  .top button { padding-inline:6px }
+}
+@media(max-width:440px){
+  .top img { display:none }
+  .top { padding-inline:5px;gap:2px }
+  .top button { padding-inline:4px }
+}
+@media(max-width:360px){
+  .top { gap:0;padding-inline:2px }
+  .top #rules,.top #finder,.top #tasks-toggle { padding-inline:2px!important }
+}

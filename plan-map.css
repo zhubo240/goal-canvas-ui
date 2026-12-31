@@ -1,0 +1,85 @@
+/* Plan diagrams are local to their reader, independent of canvas zoom. */
+.rich .pm-map{
+ --wire:#90aba4;--gap:26px;--fork:13px;
+ container-type:inline-size;isolation:isolate;clear:both;
+ margin:16px 0 20px;padding:12px 10px 16px;max-width:100%;
+ background:#fbfcfb;border:1px solid #dce7e2;border-radius:16px;
+ color:#203e37;font-size:14px;line-height:1.5;white-space:normal;
+}
+.pm-tabs{display:flex;gap:3px;margin:0 auto;width:fit-content;max-width:100%;background:#edf2ef;padding:4px;border-radius:11px}
+.rich .pm-map .pm-tabs button,#body .pm-map .pm-tabs button{
+ display:inline-flex;justify-content:center;white-space:nowrap;min-width:0;
+ padding:6px clamp(4px,2.4cqi,16px);width:auto;color:#536a63;font-size:13px;font-weight:500;
+ border-radius:8px;line-height:1.5;border:0;margin:0;text-align:center;
+}
+.rich .pm-map .pm-tabs button[aria-selected=true],#body .pm-map .pm-tabs button[aria-selected=true]{
+ background:white;color:#076858;font-weight:650;box-shadow:0 1px 4px #1c473525;
+}
+.pm-tabs button[aria-selected=false]:hover{color:#15594c;background:#e2ebe6}
+.pm-map .pm-sheet{max-width:710px;margin:20px auto 0;outline-offset:5px;border-radius:8px}
+.pm-sheet:focus-visible{outline:2px solid #2a9485}
+.pm-row{display:flex;position:relative;justify-content:center}
+.pm-row+.pm-row{margin-top:var(--gap)}
+.pm-item{display:flex;position:relative;align-items:center;justify-content:center;text-align:center;min-width:0}
+.pm-copy{min-width:0;overflow-wrap:anywhere}
+.pm-copy strong,.pm-copy span{display:block}
+.pm-copy strong{font-size:14px;font-weight:600;text-wrap:balance}
+.pm-copy span{margin-top:3px;font-size:13px;color:#516962;line-height:1.55;text-wrap:pretty}
+.pm-sheet:not(.pm-road) .pm-item{
+ width:min(88%,350px);border:1px solid #add5c9;border-radius:11px;
+ padding:10px 12px;background:#edf7f3;
+}
+.pm-sheet:not(.pm-road) .pm-row:not(.pm-split):first-child .pm-item{background:white;border-color:#c9dad3}
+.pm-sheet:not(.pm-road) .pm-row+.pm-row:before{
+ content:"";position:absolute;left:50%;top:calc(-1 * var(--gap));height:var(--gap);
+ border-left:1.5px solid var(--wire);
+}
+.pm-sheet:not(.pm-road) .pm-row:not(.pm-split)+.pm-row:not(.pm-split):after{
+ content:"";position:absolute;left:calc(50% - 3px);top:-11px;width:6px;height:6px;
+ border-right:1.5px solid var(--wire);border-bottom:1.5px solid var(--wire);transform:rotate(45deg);
+}
+.pm-sheet .pm-split{display:grid;grid-template-columns:repeat(var(--arms),minmax(0,1fr))}
+.pm-sheet:not(.pm-road) .pm-split .pm-item{
+ width:auto;margin-inline:5px;background:#f1f4fc;border-color:#c8d4ee;
+ color:#284471;padding-inline:8px;
+}
+.pm-split .pm-copy span{color:#506285}
+/* Each child draws one segment up to the midpoint between cards.
+   A final group needs no outgoing connectors. */
+.pm-split:not(:first-child) .pm-item:before,.pm-split:not(:last-child) .pm-item:after{
+ content:"";position:absolute;left:-6px;right:-6px;height:var(--fork);
+ background:linear-gradient(var(--wire),var(--wire)) 50% 0/1.5px 100% no-repeat;
+}
+.pm-split:not(:first-child) .pm-item:before{bottom:calc(100% + 1px);border-top:1.5px solid var(--wire)}
+.pm-split:not(:last-child) .pm-item:after{top:calc(100% + 1px);border-bottom:1.5px solid var(--wire)}
+.pm-split .pm-item:first-child:before,.pm-split .pm-item:first-child:after{left:50%;background-position:left}
+.pm-split .pm-item:last-child:before,.pm-split .pm-item:last-child:after{right:50%;background-position:right}
+.pm-sheet:not(.pm-road) .pm-row+.pm-split:before{height:var(--fork)}
+.pm-sheet:not(.pm-road) .pm-split+.pm-row:before{top:calc(-1 * var(--fork));height:var(--fork)}
+.pm-sheet:not(.pm-road) .pm-split+.pm-split:before{display:none}
+.pm-map .pm-road{max-width:550px;padding:0 4px}
+.pm-road .pm-row+.pm-row{margin:0}
+.pm-road .pm-item{width:100%;justify-content:flex-start;align-items:flex-start;text-align:left;gap:13px}
+.pm-road .pm-row:not(:last-child) .pm-item{padding-bottom:20px}
+.pm-road .pm-row:not(:last-child):before{
+ content:"";position:absolute;top:15px;left:15px;height:100%;border-left:1px solid #bdd3cc;
+}
+.pm-road .pm-copy{padding-top:4px}
+.pm-num{flex:none;color:#08695b;border-radius:50%;width:31px;height:31px;background:#dff2e9;display:grid;place-items:center;font-weight:600}
+@container (max-width:440px){
+ .pm-sheet:not(.pm-road) .pm-split .pm-item{padding:9px 5px;margin-inline:3px}
+ .pm-copy strong{font-size:13px}
+ .pm-copy span{font-size:12px}
+ .pm-split:not(:first-child) .pm-item:before,.pm-split:not(:last-child) .pm-item:after{left:-4px;right:-4px}
+ .pm-split .pm-item:first-child:before,.pm-split .pm-item:first-child:after{left:50%}
+ .pm-split .pm-item:last-child:before,.pm-split .pm-item:last-child:after{right:50%}
+}
+@container (max-width:340px){
+ .pm-sheet .pm-split{display:flex;flex-direction:column;gap:5px;background:#f0f4fc;border:1px solid #c8d4ee;border-radius:11px;padding:4px}
+ .pm-sheet:not(.pm-road) .pm-split .pm-item{margin:0;padding:5px 9px;border:none;background:white;justify-content:flex-start;text-align:left;border-radius:7px}
+ .pm-sheet .pm-split .pm-item:before,.pm-sheet .pm-split .pm-item:after{display:none}
+ .pm-sheet:not(.pm-road) .pm-row+.pm-split:before,.pm-sheet:not(.pm-road) .pm-split+.pm-row:before{
+   display:block;height:var(--gap);top:calc(-1 * var(--gap));
+ }
+ .rich .pm-map .pm-tabs button,#body .pm-map .pm-tabs button{font-size:12px;padding-inline:4px}
+}

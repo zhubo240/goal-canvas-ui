@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="./icon.svg">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./canvas.css">
+<link rel="stylesheet" href="./directory.css">
+<link rel="stylesheet" href="./center.css">
+<link rel="stylesheet" href="./board.css">
+<link rel="stylesheet" href="./plan-map.css">
+<link rel="stylesheet" href="./views.css">
+<link rel="stylesheet" href="./workspace.css">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<script src="./site-api.js"></script>
+<title>目标画布</title>
+</head>
+<body>
+<header class="top">
+  <img width="31" height="31" src="./icon.svg" alt=""><h1><a href="#board">目标画布</a></h1>
+  <a href="#agents" id="agent-link">Agent 管理中心</a>
+  <a href="#worktrees" id="workspace-link">工作树</a>
+  <a href="#whiteboard" id="board-link">白板<b></b></a>
+  <span class="divider"></span>
+  <button type="button" id="directory-toggle" aria-controls="directory" aria-expanded="false" aria-label="主题导航"></button>
+  <button type="button" id="tasks-toggle" aria-label="跨主题清单" title="跨主题清单" aria-controls="task-view"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 5h3M3 12h3M3 19h3M9 5h12M9 12h12M9 19h12"/></svg><span>清单</span></button>
+  <button id="finder" title="查找目标 (⌘ K)"><span data-icon="search"></span><span>查找节点</span><kbd>⌘ K</kbd></button>
+  <div class="flex"></div>
+  <button type="button" id="inbox-toggle" title="需要你处理的事项" hidden aria-label="待处理"><span data-icon="inbox"></span><span>待处理</span><b></b></button>
+  <span id="save" role="status">正在读取</span>
+  <button id="rules" title="查看全局规则"><span data-icon="sliders"></span><span>全局规则</span></button>
+</header>
+<nav id="overview" aria-label="工作概况">
+  <span role="status">正在读取工作概况…</span>
+  <button type="button" class="ov-inbox" hidden></button>
+  <div class="ov-questions" role="group" aria-label="待你答复" hidden></div>
+  <div class="ov-decisions" role="group" aria-label="待你决定" hidden></div>
+  <button type="button" class="ov-reviews" hidden></button>
+  <button type="button" class="ov-paused" hidden></button>
+  <button type="button" class="ov-holds" hidden></button>
+  <a href="#agents/plans" class="ov-plans" hidden></a>
+  <button type="button" class="ov-due" hidden></button>
+  <a href="#agents/chat" class="ov-chat" hidden></a>
+  <a href="#agents/resident" class="ov-resident" hidden></a>
+  <button type="button" class="ov-reports" popovertarget="ov-people" hidden></button>
+</nav>
+<section id="ov-people" popover aria-label="协作报告">
+  <header><strong>协作报告</strong><a href="#worktrees">查看工作树 ↗</a><button type="button" popovertarget="ov-people" popovertargetaction="hide" aria-label="关闭协作报告">×</button></header>
+  <div></div>
+</section>
+<section id="workspace" hidden aria-label="协作工作树"></section>
+<section id="center" hidden aria-label="Agent 管理中心"></section>
+<section id="whiteboard" hidden aria-label="白板"></section>
+<div id="sync-note" role="status" hidden></div>
+<dialog id="inbox" aria-labelledby="inbox-title"></dialog>
+<dialog id="save-view" aria-labelledby="tv-dialog-title">
+  <form><h2 id="tv-dialog-title">保存清单</h2><p></p>
+    <input aria-label="清单名称" placeholder="清单名称" maxlength="32" required>
+    <strong role="alert"></strong>
+    <footer><button type="button">取消</button><button type="submit" class="primary">保存</button></footer>
+  </form>
+</dialog>
+<main>
+  <nav id="directory" aria-label="主题导航" hidden></nav>
+  <div id="viewport">
+    <div id="canvas"></div>
+    <section id="task-view" aria-label="跨主题清单" hidden>
+      <header><button class="tv-back">‹ 画布</button><h2>跨主题清单</h2><span class="tv-summary" role="status"></span>
+        <button class="tv-guesses" title="在显示设置中打开「推测」" hidden></button>
+        <button class="tv-settings">显示设置</button></header>
+      <div class="tv-filters">
+        <input type="search" aria-label="筛选任务" placeholder="搜索标题、路径或说明">
+        <select aria-label="筛选状态"><option value="">全部状态</option></select>
+        <label title="仅列出没有下级节点的任务"><input type="checkbox" checked>仅末级</label>
+        <button class="tv-reset">重置</button><button class="tv-save">保存清单</button>
+      </div>
+      <div class="tv-saved"></div>
+      <div class="tv-results"></div>
+    </section>
+    <div class="bread" id="path"></div>
+    <div id="empty-view" hidden></div>
+    <div id="locate-note" role="status" hidden></div>
+  </div>
+  <aside aria-label="画布助手" id="panel">
+    <div id="handle"><span class="mark" data-icon="star"></span><h2>画布助手</h2>
+      <button id="team-toggle" type="button" aria-controls="team-details" aria-expanded="false" hidden>
+        <span id="team-count"></span><span data-icon="down" aria-hidden="true"></span>
+      </button>
+      <span class="flex"></span>
+      <button id="mode" class="square" title="切换为悬浮框" aria-label="切换为悬浮框" data-icon="pop"></button>
+      <button id="fullscreen" class="square" type="button" title="全屏对话" aria-label="全屏对话" aria-pressed="false">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true">
+          <path class="enter" d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/>
+          <path class="leave" d="M9 4v5H4m11-5v5h5M9 20v-5H4m11 5v-5h5"/>
+        </svg>
+        <span class="leave">退出全屏</span>
+      </button>
+      <button id="fold" class="square" aria-label="收起对话" title="收起对话" data-icon="down"></button>
+    </div>
+    <div id="connection" role="status" hidden></div>
+    <div id="pool" hidden>
+      <div id="workers" role="group" aria-label="助手池"></div>
+      <section id="team-details" aria-label="进行中的任务" hidden></section>
+    </div>
+    <div id="log" aria-label="对话记录">
+      <div id="welcome">
+        <h3>从画布本身开始</h3>
+        <p>第一个目标是实现这张无限画布。我把它分成了三个分支，你可以选中任意节点，和我一起继续拆分或验收。</p>
+        <div id="branches"></div>
+      </div>
+      <section id="turns" aria-label="对话轮次"></section>
+    </div>
+    <div id="bottom">
+      <div id="hint" role="alert" hidden></div>
+      <div id="suggestions"></div>
+      <form id="composer">
+        <div class="topic">
+          <button type="button" id="topic"></button>
+          <button type="button" id="answering" hidden></button>
+          <div class="compose-options">
+            <button type="button" id="plan-mode" aria-pressed="false" aria-label="Plan 模式" title="开启 Plan 模式，先制定计划">
+              <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 2 2 3-4M12 6h9M3 13h5m4 0h9M3 19h5m4 0h9"/></svg>Plan
+            </button>
+            <label class="effort-picker">
+              推理
+              <select id="effort" aria-label="思考深度" title="自动默认使用中推理，工作位可另设。手选优先，仅影响接下来发送的消息。">
+                <option value="auto">自动</option>
+                <option value="medium">中</option>
+                <option value="high">高</option>
+                <option value="xhigh">超高</option>
+                <option value="max">最高</option>
+              </select>
+              <span data-icon="down"></span>
+            </label>
+          </div>
+        </div>
+        <div id="formats" role="group" aria-label="文本格式" hidden></div>
+        <div id="preview" hidden></div>
+        <div id="shots"></div>
+        <textarea rows="2" maxlength="8000" id="prompt" aria-label="给画布助手发消息" placeholder="说说你想做的事，或粘贴截图…"></textarea>
+        <div class="sendbar">
+          <button type="button" id="format-toggle" aria-controls="formats" aria-expanded="false" aria-label="文本格式" title="文本格式">Aa</button>
+          <span id="tip">↵ 发送　Shift ↵ 换行</span><span class="flex"></span>
+          <button type="submit" id="send" title="发送" aria-label="发送" data-icon="up" disabled></button>
+        </div>
+      </form>
+    </div>
+  </aside>
+</main>
+<dialog id="detail">
+  <header><h2 id="heading"></h2><button class="square" id="close" data-icon="close" aria-label="关闭"></button></header>
+  <div id="body"></div>
+</dialog>
+<script type="module" src="./app.js"></script>
+</body></html>
