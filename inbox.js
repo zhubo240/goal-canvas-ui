@@ -1,5 +1,6 @@
 import {progressLog,latestFindings} from './canvas.js';
 import {pendingGroups} from './pending.js';
+import {dueSoon} from './due.js';
 import {actorName,actorNames,reporterName,waitExcerpt,undoneTurns} from './actors.js';
 import {authorName,pendingAsks,decisionHints,talkState} from './talks.js';
 // Everything that waits for the user, in one place. The canvas stays the source of
@@ -170,7 +171,7 @@ export function pendingItems(state,dismissed=new Set(),now=Date.now()){
   const schedule={timed,held:reviews.filter(r=>r.hold),paused:reviews.filter(r=>!r.due&&!r.hold),
     earliest:timed.filter(r=>r.due===timed[0].due)};
   const talks=(state.board??[]).filter(c=>c.kind==='talk'&&talkState(c)==='user');
-  return {approvals,questions,conflicts,skipped,ignored,held,reviews,schedule,verified,talks,urgent:talks.length+held.length+approvals.length+questions.length+conflicts.length};
+  return {approvals,questions,conflicts,skipped,ignored,held,reviews,schedule,verified,talks,due:dueSoon(graph.nodes,now),urgent:talks.length+held.length+approvals.length+questions.length+conflicts.length};
 }
 
 const heldKey=(turn,index)=>'held-'+turn.id+'-'+index;
@@ -291,7 +292,7 @@ export function notificationChanges(state,items,previous){
   return {snapshot,notice:{body,ids:[]}};
 }
 
-export function createInbox({renderText,draftFor,request,refresh,browse,visitDecision,answer,write,discuss,edit,onItems,onPlans}){
+export function createInbox({renderText,draftFor,lendReply,request,refresh,browse,visitDecision,answer,write,discuss,edit,onItems,onPlans}){
   const toggle=document.querySelector('#inbox-toggle'),dialog=document.querySelector('#inbox');
   const title=document.title;
   let state,items,signature='',plans,stale=0,known=null;
@@ -312,6 +313,7 @@ export function createInbox({renderText,draftFor,request,refresh,browse,visitDec
     <button type="button" class="square" aria-label="关闭">×</button></header>
     <p class="inbox-offline" role="status" hidden></p>
     <p class="turn-error" role="alert" hidden></p><p class="inbox-receipt" role="status" hidden></p><div class="inbox-list"></div>
+    <section class="inbox-reply" aria-label="回答" hidden><div><strong></strong><small></small><button type="button">收起</button></div><p class="turn-error" role="alert" hidden></p></section>
     <footer hidden><label><input type="checkbox">全选</label><span></span><button type="button" class="confirm"></button></footer>`;
   const list=dialog.querySelector('.inbox-list'),error=dialog.querySelector('.turn-error'),footer=dialog.querySelector('footer');
   const all=footer.querySelector('input'),count=footer.querySelector('span'),confirm=footer.querySelector('button');
@@ -321,12 +323,78 @@ export function createInbox({renderText,draftFor,request,refresh,browse,visitDec
   let reportReturn,reportQuestion,opener;
   // Only a normal dismissal returns to the report. Explicit navigation has
   // its own destination and must not reopen a popover over the canvas.
-  const close=()=>{reportReturn=null;dialog.close()};
+  const close=()=>{reportReturn=null;stopReply();dialog.close()};
+  // Answer a discussion without leaving the inbox. The panel sits outside the
+  // list, which is rebuilt on every change and would interrupt the typing.
+  const panel=dialog.querySelector('.inbox-reply'),panelError=panel.querySelector('.turn-error');
+  let replying=null;
+  function stopReply(){
+    if(!replying)return;
+    const {release}=replying;
+    replying=null;
+    release();
+    panel.hidden=true;
+  }
+  function replyFail(text=''){panelError.textContent=text;panelError.hidden=!text}
+  function replyReceipt(text){
+    stopReply();
+    receipt.textContent=text;
+    receipt.hidden=false;
+    receipt.tabIndex=-1;
+    receipt.focus();
+  }
+  function answerHere(card){
+    stopReply();
+    replyFail();
+    const current={id:card.id,title:card.title,sending:false};
+    const lent=lendReply?.(card.id,panel,{
+      review(key){
+        const row=markedRow({key});
+        if(row)row.scrollIntoView({block:'start'});
+        replyFail('刚有新问题，已显示在上方。看过后再发送，会一起答复。');
+      },
+      sending(){current.sending=true;replyFail()},
+      sent(){if(replying===current)replyReceipt('已回答「'+card.title+'」。')},
+      failed(text){
+        current.sending=false;
+        if(replying!==current)return;
+        replyFail(text);
+        checkReply();
+      }
+    });
+    if(!lent)return false;
+    Object.assign(current,lent);
+    replying=current;
+    receipt.hidden=true;
+    panel.hidden=false;
+    checkReply();
+    list.querySelector('[data-request="'+CSS.escape(card.id)+'"]')?.scrollIntoView({block:'nearest'});
+    current.input.focus({preventScroll:true});
+    return true;
+  }
+  // Someone else may answer or withdraw it meanwhile. The text stays on the board.
+  function checkReply(){
+    if(!replying||replying.sending)return;
+    const card=items.talks.find(c=>c.id===replying.id);
+    if(!card){
+      const kept=!!replying.input.value.trim();
+      return replyReceipt('「'+replying.title+'」已不再等你回答。'+(kept?'写好的文字留在白板那条讨论里。':''));
+    }
+    const total=pendingAsks(card).length;
+    panel.querySelector('strong').textContent='回答：'+card.title;
+    panel.querySelector('small').textContent=total>1?'会同时答复 '+total+' 个问题':'';
+  }
+  panel.querySelector('button').onclick=()=>{
+    const {id}=replying;
+    stopReply();
+    const row=list.querySelector('[data-request="'+CSS.escape(id)+'"]');
+    if(row)showRequest(row);
+  };
   // Other pages hide the canvas and the Agent center also makes it inert.
   // Wait until their route handlers have released it before focusing or locating.
   function onCanvas(action){
     close();
-    if(!document.body.matches('.tracking,.boarding,.managing'))return action();
+    if(!document.body.matches('.tracking,.boarding,.managing,.replaying'))return action();
     window.addEventListener('hashchange',()=>{
       if(location.hash==='#board')action();
     },{once:true});
@@ -374,6 +442,7 @@ export function createInbox({renderText,draftFor,request,refresh,browse,visitDec
   list.addEventListener('scroll',updateJump);
   dialog.addEventListener('close',()=>{
     if(dialog.open)return;
+    stopReply();
     bookmark=null;
     updateJump();
     const resume=reportReturn;
@@ -459,6 +528,7 @@ export function createInbox({renderText,draftFor,request,refresh,browse,visitDec
   function open(scope=null,focusSingle=true){
     reportReturn=null;reportQuestion=null;batch=scope;bookmark=null;showAllRequests=false;
     heading.textContent=!batch?'收件箱':batch.agent?'助手 '+batch.agent+' · 待授权':'任务授权';
+    stopReply();
     fail();receipt.hidden=true;signature='';
     if(!dialog.open){
       opener=document.activeElement;
@@ -768,7 +838,7 @@ export function createInbox({renderText,draftFor,request,refresh,browse,visitDec
         receipt.textContent=(await request('undo',{id:result.id})).reply;
       },receipt.children));
     },row.children);
-    const label={title:'标题',note:'说明',inferred:'推测',status:'状态',parentId:'上级目标'};
+    const label={title:'标题',note:'说明',inferred:'推测',status:'状态',parentId:'上级目标',due:'期限'};
     const text=(k,v)=>k==='status'?statuses[v]:k==='parentId'?(v?name(v):'根主题'):k==='inferred'?(v?'是':'否'):v||'（空）';
     const compare=onlineButton(row,'核对差异',async()=>{
       compare.disabled=true;
@@ -1164,7 +1234,7 @@ export function createInbox({renderText,draftFor,request,refresh,browse,visitDec
     // Opening the timeline must not change the ordering of the full review list.
     const byTime=reviewScope==='timed'?(timedByTime??allByTime):allByTime;
     const next=JSON.stringify(batch?[disconnected,keys]:[disconnected,byTime,reviewScope,reviewSource,reviewTopic,reviewQuery,keys,items.questions.map(t=>[t.id,context(t)]),items.conflicts.map(t=>t.id),items.skipped.map(t=>t.id),items.ignored.map(t=>t.id),plans,stale,items.held.map(({turn,index})=>[turn.id,index,state.version]),
-      items.reviews.map(r=>[r.reviewKey,r.due,r.paused]),(items.verified.length||items.talks.length)&&state.version,items.verified.map(t=>t.id),items.talks.map(c=>[c.id,c.rev,c.replyDraft])]);
+      items.reviews.map(r=>[r.reviewKey,r.due,r.paused]),items.due.map(r=>[r.node.id,r.node.title,r.text]),(items.verified.length||items.talks.length)&&state.version,items.verified.map(t=>t.id),items.talks.map(c=>[c.id,c.rev,c.replyDraft])]);
     const other=batch&&!disconnected?items.approvals.length-approvals.length:0;
     const more=other?'另有 '+other+' 项待授权':'';
     if(next===signature){
@@ -1215,6 +1285,14 @@ export function createInbox({renderText,draftFor,request,refresh,browse,visitDec
       add(row,'small',more,'other-approvals');
       selection();list.scrollTop=scroll;return;
     }
+    // A date passes whether or not anyone answers, so it comes before everything but
+    // a paused assistant. It asks for nothing here and stays out of the badge.
+    section('快到期',items.due,(box,{node,text,date,urgent})=>{
+      box.dataset.due=node.id;
+      add(box,'small',text+' · '+date,'due-when'+(urgent?' due-urgent':''));
+      add(box,'strong',node.title);
+      button(add(box,'div','','inbox-actions'),'定位',()=>locateTask(node.id,'due-'+node.id),'quiet').ariaLabel='在画布上定位「'+node.title+'」';
+    });
     section('等你回答',items.questions,(box,t)=>{
       const {agent,label}=questionInfo(state,t);
       entries.push({box,key:t.id,kind:'答复',category:'答复',source:agent,title:label});
@@ -1283,8 +1361,10 @@ export function createInbox({renderText,draftFor,request,refresh,browse,visitDec
         if(items.urgent>1)box.querySelector('.inbox-question').before(jump);
       }
       const note=card.replyDraft?.note;
-      const action=note==='发送待核对'?'核对发送结果':note==='待补图'?'回白板补图':note?'继续写回复':'去白板回答';
-      button(row,action,()=>visitQuestion(box,card));
+      const uncertain=note==='发送待核对';
+      // An unknown result has to be compared with the discussion first.
+      if(!uncertain&&lendReply)button(row,note?'继续写回复':'在这里回答',()=>answerHere(card)||visitQuestion(box,card),'answer-here');
+      button(row,uncertain?'核对发送结果':'看完整讨论',()=>visitQuestion(box,card));
     });
     section('未写入的修改',items.held,(box,{turn,index})=>{
       box.dataset.reading=heldKey(turn,index);
@@ -1625,6 +1705,7 @@ export function createInbox({renderText,draftFor,request,refresh,browse,visitDec
     known=snapshot;
     if(notice&&!silent)tell(notice);
     draw();
+    checkReply();
   }
   return {update,draftsChanged,open,openRequest,openQuestion,openSource,openBatch,openApprovals,reportWaits,connection,dismissals:()=>dismissed.size?{dismissed:[...dismissed].slice(-300)}:{}};
 }

@@ -18,7 +18,7 @@ function delivery(tree){
   return parts.join(' · ');
 }
 const phases={working:'推进中',testing:'验证中',waiting:'等待中',planning:'规划中',finished:'已收尾'};
-const names={added:'新增',removed:'移除',parentId:'移动',title:'改名',status:'状态',inferred:'推测标记',note:'说明',edge:'关联',record:'记录'};
+const names={added:'新增',removed:'移除',parentId:'移动',title:'改名',status:'状态',inferred:'推测标记',note:'说明',due:'期限',edge:'关联',record:'记录'};
 const relations={excludes:'互斥',depends:'依赖',blocks:'阻塞'};
 const authors={manual:'手动',system:'系统',canvas:'画布助手',desktop:'Codex'};
 const author=p=>p.actor==='resident'?'常驻 A':writerNames[p.actor]|| (p.agent?'助手 '+p.agent:authors[p.source]) || (p.source?'系统':'存档');
@@ -508,7 +508,7 @@ export function createWorkspace({request,labels,browse,openQuestion}){
         if(r.fresh&&!r.expired)card.dataset.currentTask=byId.get(r.target);
         else if(!alert)card.dataset.previousTask=byId.get(r.target);
       }
-      text(header,'b',/[23]$/.test(id)?name[0]+id.at(-1):name[0],'ws-avatar '+(['codex2','claude','claude2','claude3'].includes(id)?id:''));text(header,'h3',name);
+      text(header,'b',/[023]$/.test(id)?name[0]+id.at(-1):name[0],'ws-avatar '+(['codex2','claude0','claude','claude2','claude3'].includes(id)?id:''));text(header,'h3',name);
       const previewOnly=preview.length&&!r;
       const attention=checkAttention(r);
       const phase=r?.desktop?'桌面有新进度':attention||(r?.fresh?(r.automatic?'自动检查中':phases[r.phase]):previewOnly?'同步预览':
@@ -699,7 +699,7 @@ export function createWorkspace({request,labels,browse,openQuestion}){
         text(col,'small','v'+v);
         if(!n){text(col,'p','此版本不存在');continue}
         text(col,'strong',n.title);
-        text(col,'p',[labels[n.status],n.inferred?'推测':'已知',map.get(n.parentId)?.title??'根主题'].join(' · '));
+        text(col,'p',[labels[n.status],n.inferred?'推测':'已知',map.get(n.parentId)?.title??'根主题',n.due&&'期限 '+n.due].filter(Boolean).join(' · '));
         if(n.note||d.changes.get(id).has('note'))text(col,'p',n.note||'暂无说明','ws-note');
       }
       for(const e of d.edges.filter(e=>e.from===id||e.to===id)){

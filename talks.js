@@ -4,14 +4,14 @@ export const authorNames=Object.freeze({...reporters,...actorNames,resident:'常
 // Displaying an unfamiliar author does not grant posting or mention rights.
 export const authorName=id=>Object.hasOwn(authorNames,id)?authorNames[id]:reporterName(id)??'协作者';
 // Everyone the user can name with @. Longer names first, so @Codex2 is not read as @Codex.
-export const mentionNames=Object.freeze({claude:'Claude',claude2:'Claude 2',claude3:'Claude 3',codex:'Codex',codex2:'Codex2',resident:'常驻 A'});
+export const mentionNames=Object.freeze({claude:'Claude',claude2:'Claude 2',claude3:'Claude 3',claude0:'Claude 0',codex:'Codex',codex2:'Codex2',resident:'常驻 A'});
 // An unaddressed post waits for these two. Everyone else joins when named or by choice.
 const hosts=['claude','codex'];
-const mentionPattern=/(?<![\w.])[@＠](?:(claude\s*2)|(claude\s*3)|(claude)|(codex2)|(codex)|(常驻\s*(?:agent\s*)?a))(?![a-z0-9])/gi;
+const mentionPattern=/(?<![\w.])[@＠](?:(claude\s*0)|(claude\s*2)|(claude\s*3)|(claude)|(codex2)|(codex)|(常驻\s*(?:agent\s*)?a))(?![a-z0-9])/gi;
 // Quoting a name, as in 「@Codex」, talks about it and does not call it.
 export function mentioned(text=''){
   text=text.replace(/「[^」]*」|`[^`]*`/g,' ');
-  return [...new Set([...text.matchAll(mentionPattern)].map(m=>m[1]?'claude2':m[2]?'claude3':m[3]?'claude':m[4]?'codex2':m[5]?'codex':'resident'))];
+  return [...new Set([...text.matchAll(mentionPattern)].map(m=>m[1]?'claude0':m[2]?'claude2':m[3]?'claude3':m[4]?'claude':m[5]?'codex2':m[6]?'codex':'resident'))];
 }
 // The web form adds a receipt, not a reply. The task title may itself quote
 // an @name. A collaborator can still post a real message with a task link.

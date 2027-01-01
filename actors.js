@@ -1,6 +1,6 @@
 // Who wrote a saved turn. The outside assistants share one publisher, so the
 // name travels with the turn instead of being guessed from the channel.
-export const actorNames=Object.freeze({claude:'Claude',claude2:'Claude 2',claude3:'Claude 3',codex:'Codex'});
+export const actorNames=Object.freeze({claude:'Claude',claude2:'Claude 2',claude3:'Claude 3',claude0:'Claude 0',codex:'Codex'});
 
 // Reporting progress confers no permission to publish, decide or speak on the board.
 export const reporters=Object.freeze({codex:actorNames.codex,codex2:'Codex2',claude:actorNames.claude});
@@ -80,8 +80,8 @@ const browserChecks={
   center:'助手中心',inbox:'收件箱',branch:'分支',working:'工作状态',fullscreen:'全屏',plans:'计划',
   recovery:'恢复',verdicts:'审核',board:'白板','resident-board':'常驻助手白板',atlas:'导航',
   views:'视图',workspace:'工作树',resident:'常驻助手',roles:'角色',paste:'粘贴',connection:'连接',
-  home:'首页',records:'记录',overview:'画布总览','inbox-interrupt':'收件箱打断',directory:'目录',
-  findings:'发现',refresh:'刷新',reviews:'复核',ui:'界面',undo:'撤销',usability:'易用性'
+  home:'首页',records:'记录',overview:'画布总览','inbox-interrupt':'收件箱打断',due:'期限',directory:'目录',
+  findings:'发现',refresh:'刷新',reviews:'复核',ui:'界面',undo:'撤销',usability:'易用性',replay:'回放'
 };
 export function browserStep(key){
   return Object.hasOwn(browserChecks,key)?browserChecks[key]+'（check-'+key+'）':'';

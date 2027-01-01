@@ -42,6 +42,7 @@
 .tv-detail { min-width:0;display:block;text-align:left }
 .tv-detail strong { font-size:14px;font-weight:550;overflow-wrap:anywhere }
 .tv-detail small { display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis }
+.tv-detail .tv-settled { color:#8b420b }
 .tv-state { max-width:100px }
 .tv-state::before { content:"";display:inline-block;width:7px;height:7px;background:#94a39b;border-radius:50%;margin-right:6px;vertical-align:2px }
 .tv-state[data-status=doing]::before { background:#28a48a }

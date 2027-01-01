@@ -11,7 +11,7 @@ const draftKey='canvas.boardDraft';
 
 // The shared board. Cards are updated in place, so a refresh never takes away what the user is typing.
 export function createBoard({request,refresh,locate,onDraft}){
-  const page=document.querySelector('#whiteboard'),link=document.querySelector('#board-link'),count=link.querySelector('b');
+  const page=document.querySelector('#whiteboard'),link=document.querySelector('#board-link');
   const offline=add(page,'p','','wb-offline');
   offline.hidden=true;
   offline.setAttribute('role','status');
@@ -150,7 +150,7 @@ export function createBoard({request,refresh,locate,onDraft}){
   guard(stick,()=>lost||!freshEditor.filled);
   guard(submit);
   function badge(){
-    count.textContent=lost?'':askCount||'';
+    // The inbox alone carries the number. This page lists the questions itself.
     link.title=lost?'连接中断，待决定数量未知':askCount?askCount+' 项讨论等你决定':'协作白板';
   }
   function connection(disconnected,message){
@@ -159,7 +159,8 @@ export function createBoard({request,refresh,locate,onDraft}){
     offline.textContent=lost?(message||'连接中断，正在重连')+'。可继续编辑，重连后请手动提交。':'';
     page.classList.toggle('wb-disconnected',lost);
     badge();
-    for(const el of page.querySelectorAll('[data-board-write]'))sync(el);
+    // A reply form lent to the inbox is outside this page.
+    for(const el of document.querySelectorAll('[data-board-write]'))sync(el);
   }
   async function act(controls,payload,onError){
     if(lost)return;
@@ -383,7 +384,15 @@ export function createBoard({request,refresh,locate,onDraft}){
     form.onsubmit=async e=>{
       e.preventDefault();
       if(input.disabled||!editor.filled)return;
-      if(unseen().length){view.answer(true);return}
+      if(unseen().length){
+        if(!host){view.answer(true);return}
+        const index=card.posts.indexOf(unseen()[0]);
+        seen=index+1;
+        updateReply();
+        host.review('ask-'+card.id+'-'+index);
+        input.focus({preventScroll:true});
+        return;
+      }
       if(lost||uncertain||missing())return;
       // While an older local server is running, re-read just before submitting.
       if(!replyGuard){
@@ -393,6 +402,7 @@ export function createBoard({request,refresh,locate,onDraft}){
         if(lost)return;
         if(before===latestCards){
           notice.textContent='未能检查新问题，回复尚未发送。草稿已保留，请稍后重试。';
+          host?.failed(notice.textContent);
           notice.scrollIntoView({block:'nearest'});
           return;
         }
@@ -402,18 +412,21 @@ export function createBoard({request,refresh,locate,onDraft}){
       if(replyGuard)payload.seenPosts=seen;
       sending=true;
       updateReply();
-      const sent=await act([reply,end,input],payload,e=>{uncertain=!e.status});
+      host?.sending();
+      let problem;
+      const sent=await act([reply,end,input],payload,e=>{uncertain=!e.status;problem=e.message});
       sending=false;
       if(sent){
         uncertain=false;pictures=0;
         input.value='';editor.clear();
       }
       updateReply();
+      if(sent)host?.sent();else host?.failed(problem??'');
     };
     end.onclick=()=>act([reply,end],{action:'close',id:card.id,rev:card.rev});
     // The selected post guides reading only. It never advances the draft's
     // review boundary or changes the discussion-wide scope of a reply.
-    let selected;
+    let selected,host;
     const nextAsk=document.createElement('button');
     nextAsk.type='button';
     function markQuestion(index){
@@ -452,7 +465,24 @@ export function createBoard({request,refresh,locate,onDraft}){
       form.scrollIntoView({block:'end'});
       nextAsk.focus({preventScroll:true});
     };
-    const view={el,bar,shortcut,rev:-1,tasks,clearSelection:()=>markQuestion(),answer(review=false,question){
+    // The inbox borrows this very form, so the draft, pictures and the check
+    // for newer questions stay the same wherever the user answers.
+    const placeholder=input.placeholder;
+    function lend(slot,hooks){
+      host=hooks;
+      slot.append(form);
+      make.hidden=end.hidden=true;
+      input.placeholder='写下你的决定，可粘贴图片…';
+      input.focus({preventScroll:true});
+      return {input,release(){
+        if(host!==hooks)return;
+        host=null;
+        waiting.after(form);
+        make.hidden=false;end.hidden=talkState(card)==='closed';
+        input.placeholder=placeholder;
+      }};
+    }
+    const view={el,bar,shortcut,rev:-1,tasks,lend,clearSelection:()=>markQuestion(),answer(review=false,question){
       const asks=pendingAsks(card);
       const ask=question?asks.find(p=>'ask-'+card.id+'-'+card.posts.indexOf(p)===question):unseen()[0]??asks.at(-1);
       if(question&&!ask)return false;
@@ -471,7 +501,7 @@ export function createBoard({request,refresh,locate,onDraft}){
       title.textContent=card.title;input.ariaLabel='回复「'+card.title+'」'+(hint?' · '+hint:'');
       el.dataset.state=status;state.textContent=stateLabels[status];
       updateReply();
-      end.hidden=status==='closed';
+      end.hidden=!!host||status==='closed';
       const follow=feed.scrollHeight-feed.clientHeight-feed.scrollTop<60;
       for(const p of card.posts.slice(feed.childElementCount)){
         const item=add(feed,'div','','wb-post');item.dataset.author=p.author;
@@ -602,5 +632,5 @@ export function createBoard({request,refresh,locate,onDraft}){
   const top=document.querySelector('.top');
   new ResizeObserver(()=>page.style.setProperty('--ac-top',top.offsetHeight+'px')).observe(top);
   window.addEventListener('hashchange',route);route();
-  return {update,residents,connection,fromInbox,draftFor:id=>views.get(id)?.draft};
+  return {update,residents,connection,fromInbox,draftFor:id=>views.get(id)?.draft,lendReply:(id,slot,hooks)=>views.get(id)?.lend?.(slot,hooks)};
 }

@@ -2,6 +2,7 @@ import {authorName,pendingAsks} from './talks.js';
 import {folderProjection,folderRoots,groupIcon} from './directory.js';
 import {residentStatus,residentPending,residentReviewLink} from './resident-card.js';
 import {reporterName} from './actors.js';
+import {dueInfo} from './due.js';
 const WIDTH = 200, HEIGHT = 92, STEP = 270, ROW = 182;
 const LABELS = {todo: '待处理', doing: '进行中', blocked: '受阻', waiting: '等待中', review: '待确认完成', done: '已完成', dropped: '已放弃'};
 const RELATIONS = {depends: '依赖', blocks: '阻塞', excludes: '互斥'};
@@ -266,7 +267,7 @@ function readStored(key, storage = localStorage) {
   try { return JSON.parse(storage.getItem(key)); } catch { return null; }
 }
 
-export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApprovals, onRun, onQuestion, onSettings, onVisibility, onScopeLost, onFolder}) {
+export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApprovals, onRun, onQuestion, onSettings, onVisibility, onScopeLost, onFolder, onLayout}, {local = localStorage, session = sessionStorage} = {}) {
   const arrow = 'gc-arrow-' + nextCanvas++;
   el.classList.add('gc-board');
   el.tabIndex = 0;
@@ -298,31 +299,31 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
   const [minus, percent, plus, reset, filter] = tools.querySelectorAll('button');
   const foldKey = 'canvas.folded', viewKey = 'canvas.view', shownKey = 'canvas.shownGuesses';
   const list = value => Array.isArray(value) ? value : [];
-  const folded = new Set(list(readStored(foldKey))), cards = new Map(), touches = new Map();
+  const folded = new Set(list(readStored(foldKey,local))), cards = new Map(), touches = new Map();
   // Browsing state of this tab. New work and search results stay visible until the
   // filters change; opened branches show all their guesses.
-  const shown = readStored(shownKey,sessionStorage);
+  const shown = readStored(shownKey,session);
   const revealed = new Set(list(shown?.revealed)), opened = new Set(list(shown?.opened));
-  let known = null, restore = readStored(viewKey), saving;
+  let known = null, restore = readStored(viewKey,local), saving;
   const history = [];
   let temporaryTarget = null;
   let centered = null, hiddenRoots = new Set();
   let workers = [], parents = new Map();
   let graph = {nodes:[], edges:[]}, focus = null, previews = new Set();
   const filterKey = 'canvas.showInferred';
-  let showInferred = localStorage.getItem(filterKey) === 'true';
+  let showInferred = local.getItem(filterKey) === 'true';
   const statusKey = 'canvas.hiddenStatuses';
-  const excluded = new Set((localStorage.getItem(statusKey)||'').split(',').filter(k=>Object.hasOwn(LABELS,k)));
+  const excluded = new Set((local.getItem(statusKey)||'').split(',').filter(k=>Object.hasOwn(LABELS,k)));
   let topics = projectTopics([],showInferred,excluded);
   let all = topics, scope = null, directory, groups=folderProjection([]);
   const flatKey='canvas.flatTopics';
-  let flat=localStorage.getItem(flatKey)==='true';
+  let flat=local.getItem(flatKey)==='true';
   const grouped=()=>!flat&&groups.folders.length>0;
   const displayNodes=()=>grouped()?groups.nodes:topics.nodes;
   const topicCounts = () => new Map(all.counts);
   const canBack = () => history.length > 0;
   let savedRecords = new Set();
-  let layout = layoutForest([]), aspect = 1.6, firstVisit = readStored(foldKey) === null, showLinks = localStorage.getItem('canvas.showLinks') === 'true', autoFit = true;
+  let layout = layoutForest([]), aspect = 1.6, firstVisit = readStored(foldKey,local) === null, showLinks = local.getItem('canvas.showLinks') === 'true', autoFit = true;
   let x = 0, y = 0, scale = 1;
   const viewCenter = () => [el.clientWidth / 2, Math.max(1, el.clientHeight-10) / 2];
 
@@ -331,6 +332,7 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
     const spacing = 19 * Math.pow(2, Math.log2(scale) % 1);
     el.style.backgroundSize = spacing+'px '+spacing+'px';
     el.style.backgroundPosition = x+'px '+y+'px';
+    plane.style.setProperty('--gc-scale',scale);
     // From afar only the titles matter, so they take over the card.
     el.classList.toggle('gc-far', scale < .6);
     percent.textContent = Math.round(scale * 100) + '%';
@@ -338,7 +340,6 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
     plus.disabled = scale >= 2.8;
     clearTimeout(saving);
     saving = setTimeout(saveView,250);
-    scheduleDecisionJump();
   }
   // Anchor the saved view to a node, so it still makes sense after the tree has grown.
   function saveView() {
@@ -357,7 +358,7 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
         if (distance < best) { best = distance; view = {id,dx:wx-p.x,dy:wy-p.y,scale}; }
       }
     }
-    localStorage.setItem(viewKey,JSON.stringify(view));
+    local.setItem(viewKey,JSON.stringify(view));
   }
   function restoreView() {
     const {id,dx,dy,scale:size} = restore;
@@ -369,11 +370,12 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
     const [cx,cy] = viewCenter();
     x = cx - scale*(p.x+dx);
     y = cy - scale*(p.y+dy);
+    oldCenter = [cx,cy];
     applyView();
   }
   function saveFolds() {
     if (scope || temporaryTarget) return;
-    localStorage.setItem(foldKey,JSON.stringify([...folded]));
+    local.setItem(foldKey,JSON.stringify([...folded]));
   }
   const readable = .3;
   function room() {
@@ -386,6 +388,7 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
   };
   // Rows only change while the whole map is in view. Resizing never shuffles topics under the reader.
   function measure() {
+    if (fixedAspect) { aspect = fixedAspect; return; }
     const [w,h] = room();
     if (w > 0 && h > 0) aspect = clamp(w/h,.4,4);
   }
@@ -408,7 +411,7 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
     for (const {expanded} of peeks.values()) expanded.clear();
     if((!scope||scope.path)&&groups.folders.length){
       flat=level==='flat';
-      if(!scope&&!temporaryTarget)localStorage.setItem(flatKey,String(flat));
+      if(!scope&&!temporaryTarget)local.setItem(flatKey,String(flat));
       for(const f of groups.folders){
         if(level==='folders')folded.add(f.id);
         else folded.delete(f.id);
@@ -512,7 +515,7 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
   }
   function loadView(view) {
     scope = view.scope;
-    if(flat!==view.flat){flat=view.flat;if(!scope&&!temporaryTarget)localStorage.setItem(flatKey,String(flat))}
+    if(flat!==view.flat){flat=view.flat;if(!scope&&!temporaryTarget)local.setItem(flatKey,String(flat))}
     temporaryTarget = view.temporaryTarget;
     setFolds(view.folded);
     ({x,y,scale,aspect,autoFit,centered} = view);
@@ -637,16 +640,102 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
     restoreSnapshot(view);
     return view.from;
   }
+  // Replay shows an earlier moment on today's map. Every goal keeps the place it has
+  // now, and goals that did not exist yet leave their place empty.
+  let moment = null, settled = false, fixedAspect = null;
+  const absent = new Set();
+  function paintMoment() {
+    if (!moment) return false;
+    const before = [...absent].join();
+    absent.clear();
+    const children = Map.groupBy(topics.nodes.filter(n => moment.has(n.id)),n => n.parentId);
+    const sizes = new Map();
+    for (const root of children.get(null) ?? [])
+      for (let id = groups.parents.get(root.id); id != null; id = groups.parents.get(id)) sizes.set(id,(sizes.get(id) ?? 0)+1);
+    for (const [id,card] of cards) {
+      const now = moment.get(id), folder = !card.status;
+      const gone = folder ? !sizes.has(id) : !now;
+      const count = folder ? sizes.get(id) ?? 0 : children.get(id)?.length ?? 0;
+      if (gone) absent.add(id);
+      // Most cards stay the same from one update to the next.
+      const key = [gone,count,now?.title,now?.status,now?.inferred].join('\n');
+      if (card.moment === key) continue;
+      card.moment = key;
+      card.node.classList.toggle('gc-absent',gone);
+      card.node.inert = gone;
+      if (folder) { card.count.textContent = count+' 个主题'; continue; }
+      if (!now) continue;
+      card.title.textContent = now.title;
+      card.status.textContent = LABELS[now.status] || now.status;
+      card.node.dataset.state = now.status;
+      card.node.classList.toggle('gc-inferred',Boolean(now.inferred));
+      card.due.hidden = card.more.hidden = true;
+      card.fold.hidden = !count;
+      card.fold.firstElementChild.textContent = count;
+    }
+    return before !== [...absent].join();
+  }
+  function showMoment(next) {
+    moment = next;
+    if (paintMoment()) paintLinks();
+  }
+  // Work inside a folded branch is shown on the card that stands for it.
+  const parentOf = id => parents.get(id) ?? (grouped() ? groups.parents.get(id) : null);
+  function shownAt(id) {
+    while (id != null && !layout.points.has(id)) id = parentOf(id);
+    return id;
+  }
+  function place(id) {
+    const at = shownAt(id), p = layout.points.get(at);
+    return p ? {id:at,x:p.x,y:p.y-HEIGHT/2,node:cards.get(at).node} : null;
+  }
+  // Open only the branch being worked on, starting from the reader's own folds.
+  function follow(id,base,middle = viewCenter()[0]) {
+    const before = [...folded].sort().join();
+    setFolds(base);
+    if (parents.has(id)) unfoldPath(id);
+    for (let p = parents.get(id); p != null; p = parents.get(p)) folded.delete(p);
+    autoFit = false;
+    if (before !== [...folded].sort().join()) repaint(null);
+    const p = layout.points.get(shownAt(id));
+    if (!p) return;
+    const [cx,cy] = viewCenter();
+    centered = null;
+    oldCenter = [cx,cy];
+    scale = clamp(scale,.8,1.2);
+    x = middle - scale*p.x;
+    y = cy - scale*p.y;
+    applyView();
+  }
+  // Take up the stored folds, filters and view again, as a freshly opened page would.
+  function reload(exact = false) {
+    setFolds(list(readStored(foldKey,local)));
+    const guesses = readStored(shownKey,session);
+    revealed.clear(); opened.clear(); peeks.clear();
+    for (const id of list(guesses?.revealed)) revealed.add(id);
+    for (const id of list(guesses?.opened)) opened.add(id);
+    showInferred = local.getItem(filterKey) === 'true';
+    excluded.clear();
+    for (const key of (local.getItem(statusKey)||'').split(',')) if (Object.hasOwn(LABELS,key)) excluded.add(key);
+    flat = local.getItem(flatKey) === 'true';
+    showLinks = local.getItem('canvas.showLinks') === 'true';
+    firstVisit = readStored(foldKey,local) === null;
+    settled = exact;
+    restore = readStored(viewKey,local);
+    known = scope = temporaryTarget = centered = null;
+    history.length = 0;
+    autoFit = true;
+  }
   function paintLinks() {
     lines.replaceChildren();
     for (const child of layout.points.values()) {
       const parent = layout.points.get(child.n.parentId);
-      if (parent) svg('path',{d:branchPath(parent,child),class:'gc-branch'},lines);
+      if (parent && !absent.has(child.n.id) && !absent.has(parent.n.id)) svg('path',{d:branchPath(parent,child),class:'gc-branch'},lines);
     }
     if (!showLinks) return;
     for (const edge of graph.edges ?? []) {
       const a = layout.points.get(edge.from), b = layout.points.get(edge.to);
-      if (!a || !b || a === b) continue;
+      if (!a || !b || a === b || absent.has(edge.from) || absent.has(edge.to)) continue;
       const route = relationPath(a,b,layout.points);
       const marker = 'url(#'+arrow+')';
       const attrs = {d:route.d, class:'gc-relation','marker-end':marker};
@@ -794,6 +883,10 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
     if(!card){
       const node=document.createElement('div');
       node.className='gc-folder';
+      if(moment&&!topics.nodes.some(n=>{
+        if(!moment.has(n.id)||n.parentId!=null)return false;
+        for(let p=groups.parents.get(n.id);p!=null;p=groups.parents.get(p))if(p===id)return true;
+      }))node.classList.add('gc-absent');
       node.innerHTML='<button type="button" class="gc-body">'+groupIcon+
         '<span class="gc-title"></span><small></small>'+icon('fold')+'</button><span class="gc-workers"></span>';
       const body=node.querySelector('button');
@@ -821,7 +914,7 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
     node.innerHTML = `
       <button type="button" class="gc-body">
         <span class="gc-title"></span>
-        <span class="gc-meta"><span class="gc-status"></span><span class="gc-guess">推测</span></span>
+        <span class="gc-meta"><span class="gc-status"></span><span class="gc-due" hidden></span><span class="gc-guess">推测</span></span>
       </button>
       <button type="button" class="gc-inspect" title="查看节点详情">${icon('inspect')}</button>
       <button type="button" class="gc-fold"><span></span>${icon('fold')}</button>
@@ -829,8 +922,10 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
       <span class="gc-workers"></span>
       <div class="gc-records"></div>
       <span class="gc-preview">预览</span>`;
+    // Start hidden, or a goal from later than this moment would flash up and fade.
+    if (moment && !moment.has(id)) node.classList.add('gc-absent');
     const card = {node};
-    for (const key of ['workers','body','title','status','inspect','fold','records','more']) card[key] = node.querySelector('.gc-'+key);
+    for (const key of ['workers','body','title','status','due','inspect','fold','records','more']) card[key] = node.querySelector('.gc-'+key);
     card.body.onclick = e => {
       if (e.detail && !card.fold.hidden) {
         finishClick(false);
@@ -1014,80 +1109,6 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
   // Only a task link on this exact unanswered post creates a canvas shortcut.
   // A report of waiting, an author's current task or a sibling post cannot.
   let questions=[];
-  // Keep the reader's camera. Offer an unscaled shortcut only for linked
-  // questions whose badge is too small, clipped or outside this projection.
-  const jump=document.createElement('button');
-  jump.type='button';
-  jump.className='gc-jump-ask';
-  jump.hidden=true;
-  el.append(jump);
-  const picker=document.createElement('div');
-  picker.popover='auto';
-  picker.className='gc-ask-picker';
-  picker.setAttribute('aria-label','定位待决定任务');
-  document.body.append(picker);
-  let jumpFrame,missing=[],jumpKey;
-  function scheduleDecisionJump(){
-    if(jumpFrame||(!questions.length&&jump.hidden))return;
-    jumpFrame=requestAnimationFrame(updateDecisionJump);
-  }
-  function updateDecisionJump(){
-    jumpFrame=null;
-    const bounds=el.getBoundingClientRect();
-    const bottom=tools.hidden?bounds.bottom:tools.getBoundingClientRect().top;
-    const linked=new Map();
-    if(!disconnected)for(const ask of questions){
-      if(linked.has(ask.target)||!parents.has(ask.target))continue;
-      const rect=cards.get(ask.target)?.node.querySelector('.gc-decision')?.getBoundingClientRect();
-      if(rect&&rect.height>=18&&rect.left>=bounds.left&&rect.right<=bounds.right&&
-        rect.top>=bounds.top+52&&rect.bottom<=bottom)continue;
-      const task=graph.nodes.find(n=>n.id===ask.target);
-      linked.set(ask.target,{id:task.id,title:task.title,discussion:ask.title});
-    }
-    const key=JSON.stringify([...linked.values()]);
-    if(key===jumpKey)return;
-    jumpKey=key;
-    missing=[...linked.values()];
-    jump.hidden=!missing.length;
-    jump.textContent='定位待决定任务'+(missing.length>1?' '+missing.length:'');
-    jump.title=missing.map(t=>t.title+' · '+t.discussion).join('\n');
-    if(picker.matches(':popover-open'))picker.hidePopover();
-  }
-  function locateDecision(id){
-    picker.hidePopover();
-    onLocate(id);
-    const p=layout.points.get(id);
-    if(!p)return;
-    // A topic normally frames its entire subtree. Here the badge itself
-    // must remain reachable, including after a very distant overview.
-    const badge=cards.get(id)?.node.querySelector('.gc-decision');
-    if(!badge)return;
-    const [cx,cy]=viewCenter();
-    const bounds=el.getBoundingClientRect();
-    const bottom=tools.hidden?bounds.height:tools.getBoundingClientRect().top-bounds.top;
-    scale=clamp(scale,1,Math.max(1,Math.min(bounds.width/230,(bottom-52)/120)));
-    x=cx-scale*p.x;
-    y=Math.min(cy,bottom-6-(HEIGHT/2+12)*scale)-scale*p.y;
-    applyView();
-    badge.focus({preventScroll:true});
-  }
-  jump.onclick=()=>{
-    if(missing.length===1)return locateDecision(missing[0].id);
-    picker.replaceChildren();
-    for(const target of missing){
-      const button=document.createElement('button');
-      button.type='button';
-      button.className='gc-ask';
-      button.textContent=target.title+' · '+target.discussion;
-      button.onclick=()=>locateDecision(target.id);
-      picker.append(button);
-    }
-    picker.showPopover();
-    const rect=jump.getBoundingClientRect();
-    picker.style.left=clamp(rect.right-picker.offsetWidth,8,innerWidth-picker.offsetWidth-8)+'px';
-    picker.style.top=clamp(rect.bottom+6,8,innerHeight-picker.offsetHeight-8)+'px';
-    picker.firstElementChild?.focus({preventScroll:true});
-  };
   function decisions(talks){
     const next=talks.flatMap(card=>pendingAsks(card).filter(ask=>ask.task).map(ask=>({
       key:'ask-'+card.id+'-'+card.posts.indexOf(ask),target:ask.task,
@@ -1128,16 +1149,7 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
   }
   let badgeSpace=0;
   function paintWorkers(refit=true){
-    scheduleDecisionJump();
     let space=0;
-    // Work inside a folded branch is reported on the card that stands for it.
-    const parentOf=id=>parents.get(id) ?? (grouped()?groups.parents.get(id):null);
-    const shownAt = id => {
-      while (id != null && !layout.points.has(id)) {
-        id = parentOf(id);
-      }
-      return id;
-    };
     const working = disconnected ? [] : [...workers,...residentWorkers].map(a => ({...a,at:new Set(a.targets.map(shownAt))}));
     const reported = reports.map(r=>({...r,atNode:shownAt(r.target)}));
     const titles = new Map(graph.nodes.map(n=>[n.id,n.title]));
@@ -1237,7 +1249,7 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
     const previous = layout.points.get(anchorId);
     const visible = topics.nodes;
     const guesses = showInferred ? new Map() : hiddenGuesses(graph.nodes,visible,excluded);
-    sessionStorage.setItem(shownKey,JSON.stringify({revealed:[...revealed],opened:[...opened]}));
+    session.setItem(shownKey,JSON.stringify({revealed:[...revealed],opened:[...opened]}));
     const shownFolds = displayFolds();
     layout = layoutForest(displayNodes(), shownFolds, aspect);
     tools.hidden = !graph.nodes.length;
@@ -1253,7 +1265,7 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
     for (const n of visible) {
       const p = layout.points.get(n.id);
       if (!p) continue;
-      const {node,body,title,status,inspect,fold,records,more} = cards.get(n.id) || buildCard(n.id);
+      const {node,body,title,status,due,inspect,fold,records,more} = cards.get(n.id) || buildCard(n.id);
       node.style.left = p.x - WIDTH/2 + 'px';
       node.style.top = p.y - HEIGHT/2 + 'px';
       node.classList.toggle('gc-root', n.parentId == null);
@@ -1265,10 +1277,16 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
       body.title = n.title+' · '+(!p.count ? '双击居中' : shownFolds.has(n.id) ? '双击展开下一层' : '双击收起下一层');
       title.textContent = n.title;
       status.textContent = LABELS[n.status] || n.status;
+      const limit = dueInfo(n);
+      due.hidden = !limit;
+      due.textContent = limit?.text ?? '';
+      due.classList.toggle('gc-urgent',Boolean(limit?.urgent));
       inspect.setAttribute('aria-label', '查看详情，'+n.title);
       if (byNode.has(n.id) || records.childElementCount) {
         paintRecords(records,n,Object.groupBy(byNode.get(n.id) || [],r => r.kind));
       }
+      // A class instead of :has(), which made every text change on the page restyle all cards.
+      node.classList.toggle('gc-recorded', records.childElementCount > 0);
       const missing = guesses.get(n.id) ?? 0, open = !showInferred && opened.has(n.id);
       more.hidden = !missing && !open;
       more.textContent = missing ? '+'+missing+' 推测' : '收起推测';
@@ -1289,6 +1307,8 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
       }
     }
     paintWorkers(false);
+    for (const card of cards.values()) card.moment = null;
+    paintMoment();
     paintLinks();
     const next = layout.points.get(anchorId);
     if (restore && layout.width) restoreView();
@@ -1298,12 +1318,15 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
       y += (previous.y - next.y)*scale;
       applyView();
     }
+    onLayout?.();
   }
   function render(state) {
     const changed = focus !== state.focus;
     // Focus set in another window or restored on load never moves this view.
     const keep = state.preserveView || Boolean(!known && restore);
     graph = state.graph;
+    fixedAspect = state.aspect ?? null;
+    if (fixedAspect) aspect = fixedAspect;
     directory=state.directory;
     parents = new Map(graph.nodes.map(n => [n.id,n.parentId]));
     const ids = new Set(graph.nodes.map(n => n.id));
@@ -1333,7 +1356,7 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
       saveFolds();
     }
     if (first) measure();
-    if (first && !restore && graph.nodes.length) foldOverview();
+    if (first && !restore && !settled && graph.nodes.length) foldOverview();
     // New work shows up at once below the goal being discussed. Elsewhere, for example
     // from a desktop sync, it only unfolds while the overview stays readable.
     const nearby = added.filter(id => focus != null && findAncestors(id).has(focus));
@@ -1363,7 +1386,7 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
   const levels = tools.querySelector('.gc-level');
   levels.onchange = () => { showLevel(levels.value); levels.value = ''; };
   filter.onclick = () => onSettings({showInferred,showLinks,excluded:new Set(excluded)}, (guess,hidden,relations)=>{
-    localStorage.setItem('canvas.showLinks',String(relations));
+    local.setItem('canvas.showLinks',String(relations));
     if (guess === showInferred && hidden.size === excluded.size && [...excluded].every(key=>hidden.has(key))) {
       toggleLinks(relations);
       return;
@@ -1377,8 +1400,8 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
     for (const view of history) view.temporaryTarget = null;
     excluded.clear();
     for(const key of hidden) excluded.add(key);
-    localStorage.setItem(filterKey,String(showInferred));
-    localStorage.setItem(statusKey,[...excluded].join(','));
+    local.setItem(filterKey,String(showInferred));
+    local.setItem(statusKey,[...excluded].join(','));
     autoFit = true;
     project();
     repaint();
@@ -1458,6 +1481,8 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
   for (const name of ['pointerup','pointercancel','lostpointercapture']) el.addEventListener(name,release);
   let oldCenter = viewCenter();
   new ResizeObserver(() => {
+    // While its page is hidden the board has no size, and its view must not follow that.
+    if (!el.clientWidth) return;
     const now = viewCenter();
     if (autoFit) fit();
     else if(centered != null && layout.points.has(centered)) center(centered);
@@ -1470,5 +1495,5 @@ export function createCanvas(el, {onFocus, onInspect, onLocate, onRecords, onApp
   }).observe(el);
   window.addEventListener('pagehide',saveView);
   const recordButton = (id,kind) => cards.get(id)?.records?.querySelector('[data-kind="'+kind+'"]');
-  return {render, residents, activity, decisions, fit, zoom, center, browse, back, canBack, returnAction:()=>history.at(-1)?.onReturn, endTemporary, temporary:()=>temporaryTarget, topicCounts, filters:()=>({showInferred,excluded:new Set(excluded)}), visibleTasks:()=>all.nodes, branch:()=>scope?.id, folder:()=>scope?.path, enterFolder, exitBranch, toggleLinks, recordButton};
+  return {showMoment, place, follow, reload, folds:()=>[...folded], aspect:()=>aspect, cards:()=>cards, render, residents, activity, decisions, fit, zoom, center, browse, back, canBack, returnAction:()=>history.at(-1)?.onReturn, endTemporary, temporary:()=>temporaryTarget, topicCounts, filters:()=>({showInferred,excluded:new Set(excluded)}), visibleTasks:()=>all.nodes, branch:()=>scope?.id, folder:()=>scope?.path, enterFolder, exitBranch, toggleLinks, recordButton};
 }

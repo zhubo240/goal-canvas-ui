@@ -28,8 +28,8 @@
 @media(min-width:960px){.ws-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:761px) and (max-width:959px){.ws-cards article:last-child{grid-column:1/-1}}
 .ws-avatar.codex2{background:#e8ecfa;color:#4555a0;font-size:13px}
-.ws-avatar.claude,.ws-avatar.claude2,.ws-avatar.claude3{background:#fff0e3;color:#af5434}
-.ws-avatar.claude2,.ws-avatar.claude3{font-size:13px}
+.ws-avatar.claude0,.ws-avatar.claude,.ws-avatar.claude2,.ws-avatar.claude3{background:#fff0e3;color:#af5434}
+.ws-avatar.claude0,.ws-avatar.claude2,.ws-avatar.claude3{font-size:13px}
 .ws-pill{padding:3px 10px;border-radius:16px;color:#61746d;background:#f2f5f3;font-size:12px}
 #workspace:not(.ws-stale) .ws-pill[data-check],.ws-overview button[data-check]{background:#f3f1fa;border-color:#dcd6ed;color:#61508b}
 #workspace:not(.ws-stale) .ws-pill[data-check=failed],.ws-overview button[data-check=failed]{background:#fdf1f0;border-color:#ebcdca;color:#a03432}

@@ -1,14 +1,32 @@
+import {dueInfo} from './due.js';
+const unfinished=new Set(['todo','doing','waiting','blocked']);
+
+// Goals with unfinished work somewhere below them. Their own row would only repeat
+// that work. A guess counts as work only while guesses are shown.
+function carried(nodes,byId,showInferred){
+  const ids=new Set();
+  for(const n of nodes){
+    if(!unfinished.has(n.status)||(n.inferred&&!showInferred))continue;
+    for(let p=byId.get(n.parentId);p&&!ids.has(p.id);p=byId.get(p.parentId))ids.add(p.id);
+  }
+  return ids;
+}
+
 // The tree also contains retained paths and temporary reveals. They give context
 // to a match without turning a filtered parent into another result.
 export function taskGroups(nodes, visible, {showInferred,excluded}, query, previews){
   const parents=new Set(nodes.map(n=>n.parentId));
   const byId=new Map(nodes.map(n=>[n.id,n]));
+  const busy=query.leaves?carried(nodes,byId,showInferred):null;
   const term=query.text.trim().toLowerCase();
   const groups=new Map();
   for(const n of visible){
     if(excluded.has(n.status)||(!showInferred&&n.inferred))continue;
     if(query.status && n.status!==query.status)continue;
-    if(query.leaves && parents.has(n.id))continue;
+    // An unfinished goal whose parts all have results is the next thing to settle.
+    // Dropping it as a mere parent would hide it from every default list.
+    const settled=parents.has(n.id)&&unfinished.has(n.status)&&!!busy&&!busy.has(n.id);
+    if(query.leaves && parents.has(n.id) && !settled)continue;
     const path=[];
     for(let p=byId.get(n.parentId);p;p=byId.get(p.parentId))path.push(p);
     path.reverse();
@@ -17,7 +35,7 @@ export function taskGroups(nodes, visible, {showInferred,excluded}, query, previ
     if(term && ![fullPath,n.note].some(s=>s?.toLowerCase().includes(term)))continue;
     const root=path[0]??n;
     if(!groups.has(root.id))groups.set(root.id,{title:root.title,rows:[]});
-    groups.get(root.id).rows.push({id:n.id,title:n.title,trail,status:n.status,inferred:n.inferred,preview:previews.has(n.id)});
+    groups.get(root.id).rows.push({id:n.id,title:n.title,trail,status:n.status,inferred:n.inferred,preview:previews.has(n.id),settled,due:dueInfo(n)?.text});
   }
   return [...groups.values()];
 }
@@ -102,9 +120,10 @@ export function createTaskViews({labels,read,browse,inspect,settings,closeAtlas}
         const detail=add(row,'button','','tv-detail');
         add(detail,'strong',n.title);
         if(n.trail)add(detail,'small',n.trail).title=n.trail;
+        if(n.settled)add(detail,'small','下级都已有结果，看看能否收尾','tv-settled');
         detail.onclick=()=>inspect(n.id);
         detail.setAttribute('aria-label','查看详情，'+n.title);
-        const label=add(row,'span',[labels[n.status],n.inferred?'推测':'',n.preview?'预览中':''].filter(Boolean).join(' · '),'tv-state');
+        const label=add(row,'span',[labels[n.status],n.inferred?'推测':'',n.preview?'预览中':'',n.due].filter(Boolean).join(' · '),'tv-state');
         label.dataset.status=n.status;
         const locate=add(row,'button','定位','tv-locate');
         locate.setAttribute('aria-label','在画布定位，'+n.title);

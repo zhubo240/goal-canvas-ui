@@ -175,6 +175,9 @@
   border-radius: 7px;
   color: var(--hint);
 }
+.gc-due { white-space: nowrap }
+.gc-due.gc-urgent { color: #a34808; font-weight: 600 }
+.gc-root .gc-due.gc-urgent { color: #ffd59a }
 .gc-node .gc-inspect:hover { color: inherit; background: var(--hover) }
 /* An outer focus ring would cover the end of the title. */
 .gc-board .gc-node .gc-inspect:focus-visible { outline-offset: -2px }
@@ -257,7 +260,7 @@
 .gc-draft:not(.gc-root) .gc-records:has(> :nth-child(3)) svg { display:block }
 .gc-draft:not(.gc-root) .gc-records:has(> :nth-child(3)) span { display:none }
 .gc-draft:not(.gc-root) .gc-records button { padding:0 5px }
-.gc-node:has(.gc-records button) .gc-body { padding-top:13px }
+.gc-recorded .gc-body { padding-top:13px }
 .gc-tools { flex-wrap: wrap; max-width: calc(100% - 24px) }
 .gc-tools .gc-filter { min-width: 90px; justify-content: center }
 
@@ -317,7 +320,7 @@
 .gc-peek-menu:not(:popover-open) { display:none }
 .gc-peek-menu:disabled { opacity:1; color:var(--muted) }
 
-.gc-roster,.gc-ask-picker {
+.gc-roster {
   position:fixed; inset:auto; margin:0; width:min(360px,100vw - 16px); max-height:60dvh;
   overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; padding:14px 16px;
   color:#234741; background:white; border:1px solid var(--line); border-radius:12px;
@@ -332,7 +335,7 @@
 .gc-roster .gc-resident-review { grid-column:1/-1; color:#8e5919; justify-self:start }
 .gc-roster-path { grid-column:1/-1; color:#536a68; font-size:12px }
 .gc-roster strong { color:#536a68; font-size:12px }
-.gc-roster button,.gc-ask-picker button { color:var(--ink); background:var(--tint); padding:5px 8px; text-align:left }
+.gc-roster button { color:var(--ink); background:var(--tint); padding:5px 8px; text-align:left }
 .gc-roster section>button:first-of-type { justify-content:flex-start; overflow-wrap:anywhere }
 .gc-roster section>button:first-of-type::after { content:'↗'; margin-left:auto }
 
@@ -362,17 +365,9 @@
 .gc-board .gc-decision {
   position:absolute; left:3px; bottom:-12px; height:22px; max-width:72px;
   padding:0 5px; font:600 11px/1 system-ui; white-space:nowrap;
-  border-radius:8px; background:#99410d; color:white;
+  border:1px solid #e5b576; border-radius:8px; background:#fff4e2; color:#8b420b;
 }
-.gc-board .gc-decision:hover {background:#783007}
-.gc-roster .gc-ask,.gc-ask-picker .gc-ask {display:block;width:100%;overflow-wrap:anywhere;padding:8px 10px}
-.gc-roster .gc-ask+.gc-ask,.gc-ask-picker .gc-ask+.gc-ask {margin-top:6px}
+.gc-board .gc-decision:hover {background:#ffe5bf}
+.gc-roster .gc-ask {display:block;width:100%;overflow-wrap:anywhere;padding:8px 10px}
+.gc-roster .gc-ask+.gc-ask {margin-top:6px}
 .gc-roster .gc-ask span {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.gc-board .gc-jump-ask {
-  position:absolute; top:18px; right:12px; z-index:2; padding:6px 9px;
-  background:#fff4e2; color:#8b420b; border:1px solid #e5b576;
-  font-size:12px; font-weight:600; box-shadow:0 2px 6px #22332b06;
-}
-.gc-board .gc-jump-ask:hover {background:#ffe5bf}
-#viewport:has(.gc-jump-ask:not([hidden])) #path {max-width:calc(100% - 136px)}
-@media(max-width:780px){.gc-board .gc-jump-ask{top:9px;right:8px}}

@@ -1,0 +1,145 @@
+#replay-link{font-size:13px;color:var(--muted);padding:5px 8px;border-radius:7px}
+.replaying #replay-link,#replay-link:hover{background:var(--tint);color:var(--ink)}
+.replaying .top>:is(#finder,#directory-toggle,#atlas-toggle,#tasks-toggle,.divider,#rules),.replaying #sync-note{visibility:hidden;position:absolute;pointer-events:none}
+.replaying main{visibility:hidden;pointer-events:none}
+body.replaying .ov-shell{display:none}
+#replay h4+small{display:block}
+#replay{position:absolute;inset:var(--rp-top,62px) 0 0;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr) 380px;background:#f8faf9;color:#223b35;font-size:13px}
+#replay h3{margin:0;font-size:14px;font-weight:640;overflow-wrap:anywhere}
+#replay :is(small,time,.rp-hint){color:#5c6f69;font-size:12px}
+.rp-skip{position:absolute;left:12px;top:8px;z-index:6;background:#fff!important;border:1px solid var(--line);box-shadow:0 1px 6px #0003}
+.rp-skip:not(:focus-visible){clip-path:inset(50%);width:1px;height:1px;padding:0;overflow:hidden}
+.rp-stage{position:relative;min-width:0;min-height:0;overflow:hidden}
+#replay .rp-picture{position:absolute;inset:0}
+#replay .gc-filter{display:none}
+.rp-picture .gc-node,.rp-picture .gc-folder{transition:opacity .45s,transform .45s,background .4s,border-color .4s}
+.rp-picture .gc-absent{opacity:0;transform:scale(.8);pointer-events:none}
+.rp-picture .rp-dim{opacity:.25}
+.rp-picture .rp-lit{outline:3px solid #f0703a;outline-offset:3px}
+.rp-picture .rp-source{outline:3px solid #8b2fc9;outline-offset:3px}
+/* Hundreds of cards fading at once would make dragging stutter. */
+.rp-dragging .rp-picture :is(.gc-node,.gc-folder),.rp-dragging .rp-mark{transition:none}
+.rp-gliding .gc-plane{transition:transform .6s ease}
+.rp-mark{position:absolute;z-index:3;padding:2px 9px;border-radius:10px;background:color-mix(in srgb,var(--c) 70%,#000);color:#fff;font:600 12px/1.45 system-ui;white-space:nowrap;box-shadow:0 1px 4px #0003;
+  transform-origin:50% 100%;transform:translate(-50%,-100%) scale(min(3,calc(1/var(--gc-scale,1)))) translateY(calc(var(--n)*-23px - 5px));transition:left .55s ease,top .55s ease}
+.rp-mark.rp-old{background:#fff;color:color-mix(in srgb,var(--c) 62%,#000);box-shadow:inset 0 0 0 1px var(--c);z-index:2}
+/* From afar it would cover the names of the folders above. */
+.gc-far .rp-quiet{display:none}
+@media(prefers-reduced-motion:reduce){.rp-picture :is(.gc-node,.gc-folder,.gc-plane),.rp-mark{transition:none!important}}
+.rp-status{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;color:#5c6f69}
+/* The side column scrolls. Its parts never shrink into each other. */
+.rp-side section{flex:none}
+.rp-now h3:before,.rp-names span:before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--c);margin-right:5px}
+.rp-view{position:absolute;right:12px;bottom:18px;background:#fffffff0;border:1px solid var(--line);border-radius:10px;padding:3px}
+#replay :not(.gc-node)>button[aria-pressed=true]{background:#dcf0e8;color:#075c4d}
+.rp-side{grid-row:1;grid-column:2;border-left:1px solid var(--line);background:#fff;overflow:auto;display:flex;flex-direction:column}
+.rp-side section{padding:13px 15px;border-bottom:1px solid var(--line)}
+.rp-now time{float:right;margin-top:-20px}
+.rp-now h3{padding-right:96px}
+.rp-subject{font-weight:600;margin-top:6px!important;overflow-wrap:anywhere}
+.rp-summary{color:#4b5f58;overflow-wrap:anywhere}
+.rp-now summary{cursor:pointer}
+.rp-now ul{list-style:none;margin:7px 0 0;padding:0;display:grid;gap:2px}
+.rp-now li{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 7px}
+.rp-now li button{padding:2px 0;color:var(--ink);text-align:left;overflow-wrap:anywhere}
+.rp-goal header{display:flex;justify-content:space-between;align-items:start;gap:8px}
+.rp-close{padding:0 7px}
+.rp-goal{flex:1 0 auto!important;border:0!important}
+.rp-goal h3{font-size:16px;line-height:1.45}
+.rp-goal header{min-height:24px;align-items:center!important}
+.rp-path{color:#5c6f69;font-size:12px;margin:3px 0 0!important;overflow-wrap:anywhere}
+.rp-status-now{display:inline-block;margin:7px 0 9px;padding:1px 9px;border-radius:9px;background:#eef3f1;font-size:12px}
+.rp-told h4{margin:14px 0 2px;font-size:12px;font-weight:640;color:#40554e}
+.rp-note{white-space:pre-wrap;overflow-wrap:anywhere;margin:3px 0 0!important;color:#2f443d;line-height:1.7}
+.rp-actions{display:flex;flex-wrap:wrap;gap:6px}
+.rp-actions button,.rp-send,.rp-play{background:var(--tint);color:var(--ink)}
+.rp-send{flex:none;white-space:nowrap}
+.rp-goal summary{cursor:pointer;margin-top:7px;color:#4b5f58}
+.rp-goal details div{max-height:200px;overflow:auto}
+.rp-goal details button,.rp-raw{display:block;text-align:left;width:100%;font-size:12px;padding:4px 6px;overflow-wrap:anywhere}
+/* Asking floats over the picture, and is out of the way until it is wanted. */
+#replay .rp-asker{position:absolute;right:14px;top:14px;z-index:7;display:flex;align-items:center;gap:7px;padding:9px 15px;border-radius:20px;background:var(--ink);color:#fff;font-weight:600;box-shadow:0 3px 14px #0b2f2740}
+#replay .rp-asker[aria-expanded=true]{display:none}
+.rp-asker.rp-news:after{content:"";width:8px;height:8px;border-radius:50%;background:#ffb35c}
+.rp-ask{position:absolute;right:14px;top:14px;z-index:7;width:min(400px,calc(100% - 210px));max-height:calc(100% - 84px);display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 36px #0b2f2738;overflow:hidden}
+.rp-ask[hidden]{display:none}
+.rp-ask header{display:flex;justify-content:space-between;align-items:center;padding:10px 10px 6px 15px}
+.rp-log{display:grid;gap:14px;overflow:auto;padding:2px 15px 10px;min-height:0;overscroll-behavior:contain}
+.rp-log>p{margin:0}
+.rp-log>p:not(:only-child){display:none}
+.rp-log article{display:grid;gap:6px;overflow-wrap:anywhere}
+.rp-log article>strong{background:#f1f6f4;border-radius:9px;padding:7px 10px;font-weight:600}
+.rp-cite{font-size:11px;line-height:1;min-width:19px;padding:4px 5px;margin-left:4px;background:#efe5f8;color:#6b21a0;border-radius:6px;vertical-align:1px}
+#replay blockquote{margin:0;padding:8px 11px;border-left:3px solid #a366cf;background:#faf6fd;max-height:230px;overflow:auto;white-space:pre-wrap}
+#replay mark{background:#ffe79a;color:inherit}
+.rp-wait{color:#5c6f69}
+.rp-ask form{flex:none;border-top:1px solid var(--line);padding:10px 15px 11px}
+.rp-ask input{width:100%;border:1px solid #cbd8d3;border-radius:10px;padding:9px 10px;margin-bottom:6px}
+.rp-ask form div{display:flex;align-items:center;gap:8px}
+.rp-scope{flex:1;min-width:0;overflow-wrap:anywhere}
+.rp-ask select{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:7px;padding:4px;background:#fff;color:inherit;max-width:60%}
+.rp-send{margin-left:auto}
+.rp-bar{grid-column:1/-1;border-top:1px solid var(--line);background:#fff;padding:7px 14px 9px;min-width:0}
+/* One day at a time. The strip scrolls once there are more days than fit. */
+.rp-calendar{display:flex;align-items:center;gap:8px;margin:0 0 6px;min-width:0}
+.rp-days{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0}
+#replay :is(.rp-days button,.rp-whole){flex:none;display:flex;align-items:baseline;gap:6px;padding:4px 11px;border-radius:8px;font-size:13px;white-space:nowrap;color:#33483f}
+#replay .rp-days button[aria-current]{background:var(--ink);color:#fff;font-weight:600}
+#replay .rp-days button[aria-current] small{color:#d5ece5}
+.rp-days .rp-empty{opacity:.5}
+.rp-whole{margin-left:auto}
+.rp-date{flex:none;font:inherit;font-size:12px;border:1px solid var(--line);border-radius:7px;padding:3px 5px;background:#fff;color:inherit}
+.rp-controls{display:flex;flex-wrap:wrap;align-items:center;gap:3px 9px;margin-bottom:5px}
+.rp-play{min-width:58px}
+.rp-speeds button{padding:4px 7px;font-size:12px}
+.rp-time{font-variant-numeric:tabular-nums;min-width:92px}
+.rp-count,.rp-gap{color:#5c6f69;font-size:12px;font-variant-numeric:tabular-nums}
+.rp-gap{color:#8b420b;margin-right:auto}
+.rp-controls :is(label,.rp-from,.rp-to,.rp-clear){font-size:12px;display:inline-flex;align-items:center;gap:4px}
+.rp-controls select{font:inherit;border:1px solid var(--line);border-radius:7px;padding:3px;background:#fff;color:inherit}
+.rp-track{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px}
+.rp-names{font-size:11px;color:#40554e}
+.rp-names span{display:block;height:15px;line-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-names span:before{width:7px;height:7px}
+.rp-lanes{position:relative;height:60px;min-width:0}
+.rp-lanes canvas{position:absolute;inset:0;width:100%}
+.rp-lanes:after{content:"";position:absolute;left:var(--at,9px);top:-3px;bottom:14px;width:2px;margin-left:-1px;background:#0b2f27;pointer-events:none}
+.rp-track{padding-top:20px}
+.rp-clock,.rp-peek{position:absolute;transform:translateX(-50%);padding:1px 7px;border-radius:6px;font:600 12px/18px system-ui;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
+.rp-clock{top:-22px;background:#0b2f27;color:#fff}
+.rp-peek{bottom:-3px;z-index:1;background:#fff;color:#223b35;box-shadow:0 0 0 1px #9db3ab}
+.rp-peek[hidden]{display:none}
+.rp-peek:before{content:"";position:absolute;left:calc(50% + var(--tip,0px));bottom:100%;height:400px;max-height:var(--lane,60px);border-left:1px dashed #56736a}
+.rp-lanes{touch-action:pan-y;cursor:ew-resize}
+.rp-lanes input{pointer-events:none;position:absolute;inset:0;width:100%;height:100%;margin:0;appearance:none;background:none;cursor:ew-resize}
+.rp-lanes input::-webkit-slider-thumb{appearance:none;width:18px;height:18px;margin-top:-6px;align-self:start;border-radius:50%;background:#0b2f27;border:3px solid #fff;box-shadow:0 1px 4px #0005}
+.rp-lanes input:focus-visible{outline:2px solid #2a9485;outline-offset:2px;border-radius:4px}
+.rp-goal details button[aria-current]{background:#dcf0e8;color:#075c4d;font-weight:600}
+#replay :is(.rp-bar,.rp-view)[inert],.rp-controls button:disabled{opacity:.45}
+.rp-none{color:#8b420b;font-size:12px}
+/* What the goal says needs the height more than the timeline needs the width. */
+@media(min-width:1151px){.rp-side{grid-row:1/-1}.rp-bar{grid-column:1}}
+@media(max-width:1150px){#replay{grid-template-columns:minmax(0,1fr) 320px}}
+@media(max-width:800px){
+  .rp-controls button,.rp-view button,.rp-actions button,.rp-send,.rp-close{min-width:36px;min-height:36px}
+  .rp-controls label,.rp-controls select{min-height:36px}
+  .rp-ask input{font-size:16px}
+  #replay :is(.rp-days button,.rp-whole,.rp-ask select,.rp-date){min-height:36px;align-items:center}
+  .rp-ask{position:fixed;inset:auto 8px 8px;width:auto;max-height:72dvh}
+  #replay .rp-asker{top:10px;right:10px}
+  /* Cards stand about 127px apart here. The full goal name is in the update card below. */
+  .rp-mark{max-width:118px;overflow:hidden;text-overflow:ellipsis}
+  /* A third label would reach the folder above or leave the picture, so it is only counted. */
+  .gc-far .rp-third{display:none}
+  .gc-far .rp-mark::after{content:attr(data-rest)}
+  #replay{grid-template:max(280px,44dvh) auto auto/minmax(0,1fr);overflow:auto}
+  .rp-stage{grid-row:1;grid-column:1}
+  .rp-bar{grid-row:2;grid-column:1;padding-inline:9px}
+  .rp-side{grid-row:3;grid-column:1;border-left:0;overflow:visible}
+  .rp-stage{display:flex;flex-direction:column}
+  #replay .rp-picture{position:relative;inset:auto;flex:1;min-height:0}
+  .rp-view{position:static;order:1;align-self:stretch;display:flex;justify-content:flex-end;border-width:1px 0 0;border-radius:0}
+  .rp-now li button{min-height:36px}
+  #replay .rp-view button{font-size:12px;padding:4px 8px}
+  .rp-track{grid-template-columns:62px minmax(0,1fr)}
+}

@@ -1,6 +1,5 @@
 #board-link{font-size:13px;color:var(--muted);padding:5px 8px;border-radius:7px}
 .boarding #board-link,#board-link:hover{background:var(--tint);color:var(--ink)}
-#board-link b:not(:empty){margin-left:6px;padding:1px 6px;border-radius:9px;background:#b4611b;color:white;font-size:11px}
 .boarding .top>:is(#finder,#directory-toggle,#atlas-toggle,.divider,#rules){display:none}
 .boarding main{visibility:hidden;pointer-events:none}
 #whiteboard{position:absolute;inset:var(--ac-top,62px) 0 0;overflow:auto;overflow-wrap:anywhere;
@@ -41,7 +40,7 @@
 .wb-talk[data-state=closed] .wb-row b{background:#eef1f0;color:var(--muted)}
 .wb-feed{margin:12px 0 8px;max-height:min(460px,56vh,max(120px,100dvh - var(--ac-top,62px) - var(--reply-space,0px)));overflow:auto}
 .wb-post{border-left:3px solid #cfdad5;padding:2px 0 2px 12px;margin-bottom:12px}
-.wb-post[data-author=claude],.wb-post[data-author=claude2],.wb-post[data-author=claude3]{border-color:#d08a63}
+.wb-post[data-author=claude0],.wb-post[data-author=claude],.wb-post[data-author=claude2],.wb-post[data-author=claude3]{border-color:#d08a63}
 .wb-post[data-author=codex]{border-color:#5f8fc7}
 .wb-post[data-author=resident]{border-color:#7660bd}
 .wb-post[data-author=resident] .wb-by :is(strong,span){color:#674cb1}

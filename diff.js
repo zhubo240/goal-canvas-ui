@@ -23,7 +23,7 @@ export function compareGraphs(a,b){
   for(const [id,n] of left){
     const r=right.get(id);
     if(!r)touch(id,'removed');
-    else for(const key of ['title','parentId','status','note','inferred'])if(n[key]!==r[key])touch(id,key);
+    else for(const key of ['title','parentId','status','note','inferred','due'])if(n[key]!==r[key])touch(id,key);
   }
   for(const id of right.keys())if(!left.has(id))touch(id,'added');
   const edges=[],rules=[],records=[];

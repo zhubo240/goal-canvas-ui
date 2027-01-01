@@ -1,5 +1,6 @@
 import {updateHeading,actorName,actorNames,writerNames,lastActors,verdictLabels} from './actors.js';
 import {pendingGroups} from './pending.js';
+import {dueInfo} from './due.js';
 import {effortLabel} from './effort.js';
 import {approvalInfo,runRequests} from './inbox.js';
 import {createOverview,chatObserver} from './overview.js';
@@ -87,7 +88,7 @@ const directory=createDirectory({
 const taskViews=createTaskViews({
  labels:status,inspect,browse,closeAtlas:directory.closeAtlas,
  read:()=>state&&({nodes:graph().nodes,visible:board.visibleTasks(),filters:board.filters(),hiddenRoots:directory.hiddenRoots(),previews:previewIds()}),
- settings:()=>$('.gc-filter').click()
+ settings:()=>$('#canvas .gc-filter').click()
 });
 function saveLabel(msg,busy=false){
  if($('#save').textContent!==msg)$('#save').textContent=msg;
@@ -154,6 +155,7 @@ import('./workspace.js').then(({createWorkspace})=>{
  if(offline)workspace.connection(true);
  if(state)workspace.update(state);
 }).catch(()=>{$('#workspace-link').hidden=true});
+import('./replay.js').then(({createReplay})=>createReplay({request,labels:status,browse,current:()=>state&&{graph:state.graph,directory:state.directory,hiddenRoots:directory.hiddenRoots(),aspect:board.aspect()}})).catch(()=>{$('#replay-link').hidden=true});
 let whiteboard;
 import('./board.js').then(({createBoard})=>{
  whiteboard=createBoard({request,onDraft:()=>inbox?.draftsChanged(),refresh:()=>refresh(true),locate:id=>{location.hash='board';browse(id)}});
@@ -165,7 +167,8 @@ const overview=createOverview(inspect,(id,run)=>browse(id,false,true,{label:'返
  (key,resume)=>inbox.openQuestion(key,resume),questionExcerpt);
 let inbox,reviewItems=[];
 import('./inbox.js').then(({createInbox})=>{
- inbox=createInbox({renderText,draftFor:id=>whiteboard?.draftFor(id),onPlans:overview.plans,onItems(items){
+ inbox=createInbox({renderText,draftFor:id=>whiteboard?.draftFor(id),
+ lendReply:(...args)=>whiteboard?.lendReply(...args),onPlans:overview.plans,onItems(items){
    board.decisions(items.talks);
    overview.inbox(items);
    centerItems=items;
@@ -178,12 +181,12 @@ import('./inbox.js').then(({createInbox})=>{
    visitDecision(id,resume,question){
      // A temporary canvas visit has its own way back. Reopen the inbox over
      // that visit, without moving someone who began reading on the whiteboard.
-     const fromTask=board.temporary()&&!document.body.matches('.boarding,.managing,.tracking');
+     const fromTask=board.temporary()&&!document.body.matches('.boarding,.managing,.tracking,.replaying');
      const key=window.navigation?.currentEntry?.key;
      whiteboard?.fromInbox(id,()=>{
        if(!fromTask)return resume();
        window.addEventListener('hashchange',()=>{
-         if(!document.body.matches('.boarding,.managing,.tracking'))resume();
+         if(!document.body.matches('.boarding,.managing,.tracking,.replaying'))resume();
        },{once:true});
        const nav=window.navigation;
        if(key&&nav?.entries()[nav.currentEntry.index-1]?.key===key)window.history.back();
@@ -351,7 +354,7 @@ function navigation(){
    empty.replaceChildren();
    child(empty,'strong',visible.length?'当前筛选下没有节点':'所有主题已隐藏');
    button(empty,visible.length?'调整显示设置':'选择要显示的主题',()=>{
-     if(visible.length) $('.gc-filter').click();
+     if(visible.length) $('#canvas .gc-filter').click();
      else if($('#directory').hidden)$('#directory-toggle').click();
      else $('#directory-search').focus();
    });
@@ -363,6 +366,7 @@ function navigation(){
    restoreView();
    resume?.run?.();
  });
+ path.classList.toggle('has-temporary',!!board.temporary());
  if(board.temporary())child(path,'span','临时查看','path-temporary');
  const branch=board.branch();
  if(branch){
@@ -426,7 +430,7 @@ function browse(id,isolate=false,temporary=false,onReturn){
  button(note,hidden?'显示主题':'显示设置',()=>{
    note.hidden=true;
    if(hidden){directory.showRoot(root.id);browse(id)}
-   else $('.gc-filter').click();
+   else $('#canvas .gc-filter').click();
  });
  button(note,'×',()=>note.hidden=true).setAttribute('aria-label','关闭定位提示');
  note.hidden=false;
@@ -822,7 +826,7 @@ function inspect(id,resume){
  inspected=id;
  child(body,'h2',n.title);
  const pending=previewIds().has(id);
- child(body,'small',[status[n.status],n.inferred?'推测':'',pending?'预览中':''].filter(Boolean).join(' · '));
+ child(body,'small',[status[n.status],n.due&&'期限 '+n.due,dueInfo(n)?.text,n.inferred?'推测':'',pending?'预览中':''].filter(Boolean).join(' · '));
  const by=lastActors(state.turns).get(id);
  if(by&&!pending)child(body,'div','最近更新 · '+writerNames[by.actor]+(by.verdict?' '+verdictLabels[by.verdict]:'')+' · '+new Date(by.at).toLocaleString('zh-CN'),'update');
  if(!pending && board.branch()!==id && graph().nodes.some(child=>child.parentId===id)){
@@ -1034,7 +1038,7 @@ function history(){
        open('本轮画布变更');
        for(const op of t.changes){
          if(op.type==='upsert'){
-           const label=[op.title||node(op.id)?.title,status[op.status],op.inferred?'推测':''].filter(Boolean).join(' · ');
+           const label=[op.title||node(op.id)?.title,status[op.status],op.due?'期限 '+op.due:op.due===null?'取消期限':'',op.inferred?'推测':''].filter(Boolean).join(' · ');
            button(body,label,()=>inspect(op.id));if(op.note)child(body,'p',op.note);
          }else if(op.type==='record')recordLink(body,{...op,id:t.id+'/'+op.id});
          else if(op.type==='classify'){
@@ -1076,9 +1080,12 @@ async function request(path,payload){
    keepalive:turn&&!payload.images?.length&&new Blob([body]).size<=65536}:{cache:'no-store'};
  if(/^state(?:[?]|$)/.test(path)||path==='proposals?summary=1'||path==='workspace')options.signal=AbortSignal.timeout(8000);
  if(turn)options.signal=AbortSignal.timeout(30000);
- const r=await fetch('/api/'+path,options);
- if(!r.ok)throw Object.assign(Error((await r.json()).error||'服务暂不可用。'),{status:r.status});
- return r.json();
+ // Pages show these messages as they are, and the browser's own are in English.
+ // No status means the outcome is unknown, so callers never treat it as refused.
+ const unheard=cause=>{throw Error(payload?'没有收到结果，可能是连接断了。请先核对，再决定要不要重试。':'没有读到内容，可能是连接断了。请稍后重试。',{cause})};
+ const r=await fetch('/api/'+path,options).catch(unheard);
+ if(!r.ok)throw Object.assign(Error((await r.json().catch(()=>({}))).error||'服务暂不可用。'),{status:r.status});
+ return r.json().catch(unheard);
 }
 function hint(text=''){$('#hint').textContent=text;$('#hint').hidden=!text}
 function bottom(){log.scrollTop=log.scrollHeight}

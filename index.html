@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="./plan-map.css">
 <link rel="stylesheet" href="./views.css">
 <link rel="stylesheet" href="./workspace.css">
+<link rel="stylesheet" href="./replay.css">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <script src="./site-api.js"></script>
@@ -22,7 +23,8 @@
   <img width="31" height="31" src="./icon.svg" alt=""><h1><a href="#board">目标画布</a></h1>
   <a href="#agents" id="agent-link">Agent 管理中心</a>
   <a href="#worktrees" id="workspace-link">工作树</a>
-  <a href="#whiteboard" id="board-link">白板<b></b></a>
+  <a href="#whiteboard" id="board-link">白板</a>
+  <a href="#replay" id="replay-link">回放</a>
   <span class="divider"></span>
   <button type="button" id="directory-toggle" aria-controls="directory" aria-expanded="false" aria-label="主题导航"></button>
   <button type="button" id="tasks-toggle" aria-label="跨主题清单" title="跨主题清单" aria-controls="task-view"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 5h3M3 12h3M3 19h3M9 5h12M9 12h12M9 19h12"/></svg><span>清单</span></button>
@@ -50,6 +52,7 @@
   <header><strong>协作报告</strong><a href="#worktrees">查看工作树 ↗</a><button type="button" popovertarget="ov-people" popovertargetaction="hide" aria-label="关闭协作报告">×</button></header>
   <div></div>
 </section>
+<section id="replay" hidden aria-label="画布回放"></section>
 <section id="workspace" hidden aria-label="协作工作树"></section>
 <section id="center" hidden aria-label="Agent 管理中心"></section>
 <section id="whiteboard" hidden aria-label="白板"></section>
@@ -73,7 +76,7 @@
       <div class="tv-filters">
         <input type="search" aria-label="筛选任务" placeholder="搜索标题、路径或说明">
         <select aria-label="筛选状态"><option value="">全部状态</option></select>
-        <label title="仅列出没有下级节点的任务"><input type="checkbox" checked>仅末级</label>
+        <label title="不列出下面还有未完成任务的目标"><input type="checkbox" checked>仅末级</label>
         <button class="tv-reset">重置</button><button class="tv-save">保存清单</button>
       </div>
       <div class="tv-saved"></div>
